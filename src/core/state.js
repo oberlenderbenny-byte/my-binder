@@ -10,7 +10,7 @@ export const AVATAR_INK = { '#F59E0B': '#0F172A', '#10B981': '#0F172A', '#06B6D4
 
 export const state = {
   prefs: { auto: true, rate: 0.9 },
-  profile: { name: '', nick: '', color: AVATAR_COLORS[0], photo: null },
+  profile: { name: '', nick: '', color: AVATAR_COLORS[0], photo: null, skipped: false },
   setup: { answers: {}, idx: 0, done: {}, doneAt: {}, stuck: {}, t0: null },
 };
 

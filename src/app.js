@@ -87,7 +87,9 @@ let cleanup = null, seq = 0;
 async function route() {
   const my = ++seq;
   // first run: get to know her before anything else
-  if (!state.profile.name && !current().startsWith('profile')) return go('profile/first');
+  // #/start is the direct link: straight into the binder, getting to know her can wait for the menu
+  if (current() === 'start') { state.profile.skipped = true; save(); return go(''); }
+  if (!state.profile.name && !state.profile.skipped && !current().startsWith('profile')) return go('profile/first');
   const m = match(current()) || match('');
   stopSpeaking();
   stopDictation();

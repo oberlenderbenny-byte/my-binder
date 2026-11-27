@@ -30,7 +30,7 @@ export function render(main, { go, pattern }) {
       <p class="privacy">הפרטים נשמרים רק במכשיר הזה, ולא נשלחים לשום מקום.</p>
       <div class="nav">
         <button class="btn primary" id="saveProfile">${first ? 'המשך' : 'שמירה'}</button>
-        ${first ? '' : '<button class="btn ghost" id="cancelProfile">חזרה</button>'}
+        ${first ? '<a class="btn ghost" href="#/start">אחר כך, ישר לקלסר</a>' : '<button class="btn ghost" id="cancelProfile">חזרה</button>'}
       </div>
     </section>
     ${!first && answered.length ? `
