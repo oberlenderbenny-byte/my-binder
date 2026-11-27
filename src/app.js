@@ -1,0 +1,155 @@
+// App shell: top bar, tabs, a hash router, and the shared tap handlers.
+
+import { state, load, save } from './core/state.js';
+import { stopSpeaking, sayEl } from './core/speech.js';
+import { ICON, avatar, callMe, record, listen, stopDictation, initVoicePop } from './core/ui.js';
+import * as owl from './core/owl.js';
+import * as binder from './modules/binder.js';
+import * as setup from './modules/setup/setup.js';
+import * as profile from './modules/profile.js';
+import * as parent from './modules/parent.js';
+import * as exam from './modules/exam.js';
+
+load();
+document.documentElement.lang = 'he';
+document.documentElement.dir = 'rtl';
+
+// route pattern → [tab, render]
+const ROUTES = [
+  ['', 'binder', binder.home],
+  ['new', 'binder', binder.adding],
+  ['subject/:id', 'binder', binder.subject],
+  ['subject/:id/:tab', 'binder', binder.subjectTab],
+  ['lesson/:id', 'binder', binder.lesson],
+  ['item/:id', 'binder', binder.item],
+  ['exam', 'exam', exam.render],
+  ['setup', 'setup', setup.welcome],
+  ['setup/q', 'setup', setup.question],
+  ['setup/results', 'setup', setup.results],
+  ['parent', 'setup', parent.render],
+  ['profile', null, profile.render],
+  ['profile/first', null, profile.render],
+];
+
+const current = () => location.hash.replace(/^#\/?/, '');
+// the same address doesn't fire hashchange (next question is still setup/q), so redraw directly
+export const go = path => { if (current() === path) route(); else location.hash = '#/' + path; };
+
+function match(path) {
+  const parts = path.split('/').filter(Boolean);
+  for (const [pattern, tab, fn] of ROUTES) {
+    const pp = pattern.split('/').filter(Boolean);
+    if (pp.length !== parts.length) continue;
+    const params = [];
+    if (pp.every((p, i) => p.startsWith(':') ? (params.push(decodeURIComponent(parts[i])), true) : p === parts[i]))
+      return { tab, fn, params, pattern };
+  }
+  return null;
+}
+
+const app = document.getElementById('app');
+
+function shell(tab) {
+  return `
+    <div class="bar">
+      <div class="who-bar">
+        <div class="me-wrap">
+          <button class="me-pill" id="profileBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="meMenu">
+            <span class="me">${avatar('sm')}<span>${callMe() || 'הקלסר שלי'}</span></span>
+            <span class="me-settings">${ICON.sliders}<span>הגדרות</span></span>
+          </button>
+          <div class="me-menu" id="meMenu" role="menu" hidden>
+            <div class="me-menu-head">
+              <span class="muted-sm">הגדרות האייפד של ${callMe() || 'הקלסר'}</span>
+              <span>${state.prefs.auto ? 'הקראה אוטומטית מופעלת' : 'הקראה אוטומטית כבויה'} • קצב ${state.prefs.rate}</span>
+            </div>
+            <button role="menuitem" data-go="setup">${ICON.sliders}<span>הגדרות האייפד ושאלון התאמה</span></button>
+            <button role="menuitem" data-go="profile">${ICON.person}<span>השם, התמונה והצבע שלי</span></button>
+            <button role="menuitem" data-go="parent">${ICON.books}<span>סיכום להורים</span></button>
+          </div>
+        </div>
+        ${tab !== 'binder' ? `<button class="btn soft back-binder" data-go="">${ICON.binder}<span>חזרה לקלסר</span></button>` : ''}
+      </div>
+      <div class="controls">
+        <button class="owl" id="owlBtn" aria-label="טיפים מהינשוף" aria-expanded="false" aria-controls="owlPanel">${ICON.owl}<span class="dot" id="owlDot" hidden></span></button>
+        <label class="toggle"><input type="checkbox" id="auto" ${state.prefs.auto ? 'checked' : ''}> הקראה אוטומטית</label>
+        <label class="rate">קצב <input type="range" id="rate" min="0.6" max="1.3" step="0.1" value="${state.prefs.rate}" aria-label="קצב הקראה"></label>
+      </div>
+    </div>
+    <section class="owl-panel" id="owlPanel" hidden>
+      <div class="owl-head">${ICON.owl}<h2>טיפים מהינשוף</h2><button class="owl-close" id="owlClose" aria-label="סגירה">×</button></div>
+      <div class="owl-tips" id="owlTips"></div>
+    </section>
+    <main id="main" class="app-main" style="display:flex;flex-direction:column;gap:20px"></main>`;
+}
+
+let cleanup = null, seq = 0;
+async function route() {
+  const my = ++seq;
+  // first run: get to know her before anything else
+  if (!state.profile.name && !current().startsWith('profile')) return go('profile/first');
+  const m = match(current()) || match('');
+  stopSpeaking();
+  stopDictation();
+  if (cleanup) { try { cleanup(); } catch (e) {} cleanup = null; }
+  // build the page off-screen and swap it in when it's ready, so a tap never shows a blank page
+  const next = document.createElement('div');
+  next.innerHTML = shell(m.tab);
+  owl.setTips([]);
+  const main = next.querySelector('#main');
+  // the binder spreads across the iPad; everything else reads better in one calm column
+  if (m.tab !== 'binder') main.classList.add('narrow');
+  const done = (await m.fn(main, ...m.params, { go, pattern: m.pattern })) || null;
+  if (my !== seq) { if (done) try { done(); } catch (e) {} return; }  // a newer tap already moved on
+  app.replaceChildren(...next.childNodes);
+  barHeight();
+  cleanup = done;
+  owl.refresh();
+  window.scrollTo({ top: 0 });
+}
+window.addEventListener('hashchange', route);
+// sticky toolbars sit just under the top bar, whose height changes with the screen width
+const barHeight = () => { const bar = app.querySelector('.bar'); if (bar) document.documentElement.style.setProperty('--bar-h', bar.offsetHeight + 'px'); };
+window.addEventListener('resize', barHeight);
+
+// shared taps: speaker buttons, tapping text, field tools, owl, profile, tabs
+app.addEventListener('click', e => {
+  const t = e.target;
+  if (t.closest('#owlBtn')) return owl.toggle();
+  if (t.closest('#owlClose')) return owl.toggle(false);
+  const menu = app.querySelector('#meMenu'), meBtn = app.querySelector('#profileBtn');
+  const openMenu = on => { menu.hidden = !on; meBtn.setAttribute('aria-expanded', on); };
+  if (t.closest('#profileBtn')) return openMenu(menu.hidden);
+  if (menu && !menu.hidden && !t.closest('#meMenu')) openMenu(false);
+  const nav = t.closest('[data-go]');
+  if (nav) return go(nav.dataset.go);
+  const rec = t.closest('[data-record]');
+  if (rec) return record(rec.dataset.record);
+  const lis = t.closest('[data-listen]');
+  if (lis) return listen(lis.dataset.listen);
+  const sp = t.closest('[data-speak]');
+  if (sp) return sayEl(sp.parentElement.querySelector('.say'));
+  const s = t.closest('.say');
+  if (s && !s.closest('summary') && !s.closest('label')) sayEl(s);
+});
+document.addEventListener('keydown', e => {
+  const menu = app.querySelector('#meMenu');
+  if (e.key === 'Escape' && menu && !menu.hidden) { menu.hidden = true; app.querySelector('#profileBtn').setAttribute('aria-expanded', false); }
+});
+app.addEventListener('change', e => {
+  if (e.target.id === 'auto') { state.prefs.auto = e.target.checked; save(); if (!state.prefs.auto) stopSpeaking(); }
+  if (e.target.id === 'rate') { state.prefs.rate = parseFloat(e.target.value); save(); }
+});
+
+initVoicePop();
+route();
+
+// offline support when installed to the home screen. Off on this computer while we build,
+// so every edit shows on the next refresh; not available inside claude.ai previews either.
+const local = ['localhost', '127.0.0.1'].includes(location.hostname);
+if ('serviceWorker' in navigator && local) {
+  navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister()));
+  if (window.caches) caches.keys().then(ks => ks.forEach(k => caches.delete(k)));
+} else if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.endsWith('claude.ai')) {
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}

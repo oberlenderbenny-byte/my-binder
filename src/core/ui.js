@@ -1,0 +1,173 @@
+// Shared building blocks: icons, sayable text, the smart text field, avatar.
+
+import { state, AVATAR_COLORS, AVATAR_INK } from './state.js';
+import { speakQueue, stopSpeaking } from './speech.js';
+
+const svg = (body, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${body}</svg>`;
+export const ICON = {
+  speaker: svg('<path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/>'),
+  mic: svg('<rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/>'),
+  check: svg('<path d="m5 12 5 5 9-10"/>', 'stroke-width="3"'),
+  chev: svg('<path d="m6 9 6 6 6-6"/>', 'class="chev" stroke-width="2.5"'),
+  person: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21a8.5 8.5 0 0 1 17 0z"/></svg>',
+  owl: svg('<path d="M5 3.5l2.6 2.4A7 7 0 0 1 12 4.8a7 7 0 0 1 4.4 1.1L19 3.5V12a7 7 0 0 1-14 0z"/><circle cx="9" cy="11" r="2.1"/><circle cx="15" cy="11" r="2.1"/><path d="M11 14.6l1 1.3 1-1.3"/>', 'stroke-width="1.8"'),
+  binder: svg('<rect x="5" y="3" width="15" height="18" rx="2"/><path d="M9 3v18"/><path d="M3 7h4M3 12h4M3 17h4"/>'),
+  exam: svg('<path d="M9 4h6l1 2h3v15H5V6h3z"/><path d="m9 13 2 2 4-4"/>'),
+  sliders: svg('<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>'),
+  notebook: svg('<path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6z"/><path d="M6 3v18M10 8h6M10 12h6"/>'),
+  worksheet: svg('<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12h6M9 16h4"/>'),
+  homework: svg('<path d="M4 11 12 4l8 7"/><path d="M6 10v10h12V10"/><path d="M10 20v-5h4v5"/>'),
+  plus: svg('<path d="M12 5v14M5 12h14"/>'),
+  pen: svg('<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/><path d="M14.5 5.5l3 3"/>'),
+  sparkle: svg('<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>', 'stroke-width="1.6"'),
+  dict: svg('<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7.5h6M9 11h4"/>'),
+  books: svg('<path d="M4 4h5v16H4zM10 4h5v16h-5z"/><path d="m16 5 4-1 3 15-4 1z"/>'),
+  quiz: svg('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17.5h0"/>'),
+  camera: svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+  checkCircle: svg('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'),
+  sidebar: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>'),
+  expand: svg('<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>'),
+  shrink: svg('<path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/>'),
+  up: svg('<path d="m6 15 6-6 6 6"/>', 'stroke-width="2.5"'),
+  down: svg('<path d="m6 9 6 6 6-6"/>', 'stroke-width="2.5"'),
+  edit: svg('<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/>'),
+  calc: svg('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h0M12 12h0M16 12h0M8 16h0M12 16h0M16 16h0"/>', 'stroke-width="2.2"'),
+  undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'),
+  noteAdd: svg('<path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M12 11v6M9 14h6"/>'),
+};
+
+export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const callMe = () => esc((state.profile.nick || state.profile.name).trim());
+
+// a line of text with a speaker button; tapping the text reads it too
+export const sayLine = (text, tag = 'p', cls = '', attrs = '') =>
+  `<div class="line"><button class="speak" data-speak aria-label="הקראה">${ICON.speaker}</button><${tag} class="say ${cls}" ${attrs}>${text}</${tag}></div>`;
+
+// ---------- smart text field: listen to what is written, or speak into it ----------
+export const fieldHTML = (id, label, value, { multiline = false, autocomplete = 'off', placeholder = '' } = {}) => `
+  <div class="field">
+    ${label ? sayLine(label, 'label', '', `for="${id}"`) : ''}
+    <div class="field-box ${multiline ? 'multi' : ''}">
+      ${multiline
+        ? `<textarea id="${id}" placeholder="${esc(placeholder)}">${esc(value)}</textarea>`
+        : `<input id="${id}" autocomplete="${autocomplete}" placeholder="${esc(placeholder)}" value="${esc(value)}">`}
+      <button class="field-tool" data-listen="${id}" aria-label="להשמיע את מה שכתוב">${ICON.speaker}</button>
+      <button class="field-tool" data-record="${id}" aria-label="להקליט לתוך השדה">${ICON.mic}</button>
+    </div>
+    <p class="field-note" id="${id}-note" aria-live="polite"></p>
+  </div>`;
+
+// Claude's dictation exists only when the page runs inside claude.ai in Chrome or the desktop app.
+// Everywhere else the device keyboard's own microphone does the job.
+let dict = null, dictField = null;
+const note = (id, text) => { const n = document.getElementById(id + '-note'); if (n) n.textContent = text; };
+const markRecording = () => document.querySelectorAll('[data-record]').forEach(b =>
+  b.classList.toggle('listening', !!dict && dict.active() && b.dataset.record === dictField));
+if (window.claude && window.claude.use) window.claude.use('dictation').then(d => {
+  if (!d) return;
+  dict = d;
+  d.onPartial(({ text }) => dictField && note(dictField, text ? text + '…' : ''));
+  d.onFinal(({ text }) => {
+    const input = dictField && document.getElementById(dictField);
+    if (!input) return;
+    input.value = input.value ? input.value + text : text.trimStart();
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  d.onState(({ state: st }) => {
+    if (st === 'idle' && dictField) note(dictField, '');
+    if (st === 'listening' && dictField) note(dictField, 'מקשיבה… לחצי שוב על המיקרופון כדי לסיים.');
+    markRecording();
+  });
+}).catch(() => {});
+
+// iPad Safari reports itself as a Mac, so touch support tells them apart
+export const isMacDesktop = () => /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints < 2;
+
+function keyboardDictation(id) {
+  document.getElementById(id).focus();
+  const hint = isMacDesktop()
+    ? 'לחצי פעמיים על מקש Fn, או על מקש המיקרופון במקלדת, ודברי.'
+    : 'לחצי על סמל המיקרופון במקלדת, ודברי.';
+  note(id, hint);
+  speakQueue([{ text: hint, el: null }]);
+}
+export function record(id) {
+  if (!dict) return keyboardDictation(id);
+  if (dict.active() && dictField === id) { dict.stop(); return; }
+  dictField = id;
+  stopSpeaking();
+  // start() must run inside the tap, before anything is awaited
+  const en = document.getElementById(id)?.closest('[lang]')?.lang.startsWith('en');
+  dict.start({ language: en ? 'en' : 'he' }).catch(e => {
+    if (e.code === 'unavailable' || e.code === 'not_granted') { dict = null; keyboardDictation(id); }
+    else if (e.code === 'rate_limited' || e.code === 'upstream_error') note(id, 'ההקלטה לא הצליחה. נסי שוב בעוד רגע.');
+    markRecording();
+  });
+  markRecording();
+}
+export function listen(id) {
+  const input = document.getElementById(id);
+  speakQueue([{ text: input.value.trim() || 'השדה עדיין ריק.', el: input }]);
+}
+// Every other text box gets the same two buttons while it is being written in, floating beside it.
+// Boxes that already carry their own buttons (smart fields, lesson paragraphs) are left alone.
+const OWN_TOOLS = '.field-box, .block-text, [data-no-voice]';
+const isTextBox = el => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && /^(text|search|)$/.test(el.type))) && !el.closest(OWN_TOOLS);
+let boxCount = 0;
+export function initVoicePop() {
+  const pop = document.createElement('div');
+  pop.className = 'voice-pop';
+  pop.hidden = true;
+  pop.innerHTML = `<button data-pop="listen">${ICON.speaker}<span>השמעה</span></button><button data-pop="record">${ICON.mic}<span>הקלטה</span></button>`;
+  document.body.appendChild(pop);
+  let target = null;
+  const place = () => {
+    if (!target || !target.isConnected) return hide();
+    const r = target.getBoundingClientRect(), h = pop.offsetHeight || 48;
+    const top = r.top - h - 6 >= 8 ? r.top - h - 6 : r.bottom + 6;
+    pop.style.top = top + 'px';
+    pop.style.left = Math.max(8, Math.min(r.left, innerWidth - pop.offsetWidth - 8)) + 'px';
+  };
+  const hide = () => { pop.hidden = true; target = null; };
+  document.addEventListener('focusin', e => {
+    if (!isTextBox(e.target)) return hide();
+    target = e.target;
+    target.id ||= 'tb' + ++boxCount;
+    pop.querySelector('[data-pop="record"]').dataset.record = target.id;
+    pop.hidden = false;
+    place();
+  });
+  document.addEventListener('focusout', () => setTimeout(() => { if (!pop.contains(document.activeElement) && document.activeElement !== target) hide(); }, 150));
+  // a tap on the buttons must not take the cursor out of the box
+  pop.addEventListener('pointerdown', e => e.preventDefault());
+  pop.addEventListener('click', e => {
+    const b = e.target.closest('[data-pop]');
+    if (!b || !target) return;
+    if (b.dataset.pop === 'listen') listen(target.id); else record(target.id);
+  });
+  addEventListener('scroll', place, true);
+  addEventListener('resize', place);
+  document.addEventListener('input', e => { if (e.target === target) place(); });
+}
+
+export function stopDictation() {
+  if (dict && dict.active()) dict.stop();
+  dictField = null;
+}
+
+export function avatar(size) {
+  const p = state.profile;
+  if (p.photo) return `<span class="avatar ${size}" style="background-image:url('${p.photo}')"></span>`;
+  const color = AVATAR_COLORS.includes(p.color) ? p.color : AVATAR_COLORS[0];
+  return `<span class="avatar ${size}" style="background-color:${color};color:${AVATAR_INK[color] || '#FFFFFF'}">${callMe().charAt(0) || ICON.person}</span>`;
+}
+
+// destructive buttons ask for a second tap instead of a dialog
+export function twoTap(btn, question, action) {
+  let armed = false;
+  const label = btn.textContent;
+  btn.onclick = () => {
+    if (!armed) { armed = true; btn.textContent = question; setTimeout(() => { armed = false; btn.textContent = label; }, 4000); return; }
+    action();
+  };
+}
