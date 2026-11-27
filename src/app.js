@@ -153,5 +153,7 @@ if ('serviceWorker' in navigator && local) {
   navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister()));
   if (window.caches) caches.keys().then(ks => ks.forEach(k => caches.delete(k)));
 } else if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.endsWith('claude.ai')) {
+  // a new version took over (it installs a moment after opening): show it now, not on the next open
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }
