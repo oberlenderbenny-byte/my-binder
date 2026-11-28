@@ -41,6 +41,21 @@ export function render(main, { go, pattern }) {
         <button class="av-pick" role="radio" data-look="owl" aria-label="ינשוף"><span class="avatar owl-av sm">${ICON.logo}</span><span>ינשוף</span></button>
         <label class="av-pick" role="radio" data-look="photo" tabindex="0"><span class="avatar sm" id="photoPick">${ICON.camera}</span><span id="photoName"></span><input type="file" id="photo" accept="image/*" hidden></label>
       </div>
+      <div class="crop-panel" id="cropPanel" hidden>
+        ${sayLine('גוררים את התמונה באצבע עד שהפנים באמצע העיגול. הכפתורים מגדילים ומקטינים.', 'p', 'set-sub')}
+        <div class="crop-row">
+          <div class="crop-circle" id="cropCircle" aria-label="התמונה בתוך העיגול. גוררים כדי להזיז"><img id="cropImg" alt="" draggable="false"></div>
+          <div class="crop-zoom" dir="ltr">
+            <button class="icon-btn" id="zoomOut" aria-label="הקטנה">−</button>
+            <input type="range" id="zoom" min="1" max="3" step="0.01" value="1" aria-label="גודל התמונה בעיגול">
+            <button class="icon-btn" id="zoomIn" aria-label="הגדלה">+</button>
+          </div>
+        </div>
+        <div class="nav">
+          <button class="btn primary" id="cropOk">${ICON.check}<span>זה טוב</span></button>
+          <button class="btn ghost" id="cropCancel">ביטול</button>
+        </div>
+      </div>
     </article>
     <article class="set-card">
       <h3>הצבע של הקלסר שלי</h3>
@@ -100,20 +115,51 @@ export function render(main, { go, pattern }) {
   const photoBtn = $('[data-look="photo"]');
   photoBtn.addEventListener('click', e => { if (d.photo && e.target.id !== 'photo' && d.look !== 'photo') { e.preventDefault(); d.look = 'photo'; draw(); } });
   photoBtn.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#photo').click(); } };
+  // a new photo opens in the circle: she drags it and zooms until her face is in the middle
+  const V = 200, panel = $('#cropPanel'), circle = $('#cropCircle'), cimg = $('#cropImg'), zoom = $('#zoom');
+  let crop = null;
+  const fit = () => {
+    const { img, z } = crop, sc = V / Math.min(img.width, img.height) * z;
+    const mx = (img.width * sc - V) / 2, my = (img.height * sc - V) / 2;
+    crop.x = Math.max(-mx, Math.min(mx, crop.x)); crop.y = Math.max(-my, Math.min(my, crop.y));
+    cimg.style.width = img.width * sc + 'px';
+    cimg.style.transform = `translate(calc(-50% + ${crop.x}px), calc(-50% + ${crop.y}px))`;
+    zoom.value = z;
+    return sc;
+  };
+  const setZoom = z => { if (crop) { crop.z = Math.max(1, Math.min(3, z)); fit(); } };
+  const closeCrop = () => { if (crop) URL.revokeObjectURL(crop.img.src); crop = null; panel.hidden = true; $('#photo').value = ''; };
+  zoom.oninput = () => setZoom(+zoom.value);
+  $('#zoomOut').onclick = () => setZoom(crop.z - 0.25);
+  $('#zoomIn').onclick = () => setZoom(crop.z + 0.25);
+  let drag = null;
+  circle.onpointerdown = e => { if (!crop || drag) return; drag = { id: e.pointerId, x: e.clientX - crop.x, y: e.clientY - crop.y }; circle.setPointerCapture(e.pointerId); };
+  circle.onpointermove = e => { if (drag?.id !== e.pointerId) return; crop.x = e.clientX - drag.x; crop.y = e.clientY - drag.y; fit(); };
+  circle.onpointerup = circle.onpointercancel = e => { if (drag?.id === e.pointerId) drag = null; };
+  circle.onwheel = e => { e.preventDefault(); setZoom(crop.z - e.deltaY / 400); };
+  $('#cropCancel').onclick = closeCrop;
+  $('#cropOk').onclick = () => {
+    // what shows in the circle, small enough to keep in local storage
+    const size = 240, k = size / V, sc = fit(), { img } = crop, c = document.createElement('canvas');
+    c.width = c.height = size;
+    const w = img.width * sc * k, h = img.height * sc * k;
+    c.getContext('2d').drawImage(img, size / 2 + crop.x * k - w / 2, size / 2 + crop.y * k - h / 2, w, h);
+    d.photo = c.toDataURL('image/jpeg', 0.85);
+    d.look = 'photo';
+    closeCrop();
+    draw();
+  };
   $('#photo').onchange = e => {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
     const img = new Image();
     img.onload = () => {
-      // square crop, small enough to keep in local storage
-      const size = 240, c = document.createElement('canvas');
-      c.width = c.height = size;
-      const s = Math.min(img.width, img.height);
-      c.getContext('2d').drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, size, size);
-      d.photo = c.toDataURL('image/jpeg', 0.85);
-      d.look = 'photo';
-      URL.revokeObjectURL(img.src);
-      draw();
+      if (crop) URL.revokeObjectURL(crop.img.src);
+      crop = { img, z: 1, x: 0, y: 0 };
+      cimg.src = img.src;
+      panel.hidden = false;
+      fit();
+      panel.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
     };
     img.src = URL.createObjectURL(f);
   };
