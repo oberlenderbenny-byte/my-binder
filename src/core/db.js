@@ -46,5 +46,6 @@ export async function deleteLesson(id) {
 }
 export async function deleteSubject(id) {
   for (const l of await byIndex('lessons', 'subjectId', id)) await deleteLesson(l.id);
+  for (const it of await all('items')) if (it.subjectId === id) await del('items', it.id);  // its homework and practice sheets
   await del('subjects', id);
 }

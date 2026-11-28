@@ -9,6 +9,8 @@ import { setTips } from '../core/owl.js';
 import { speakQueue } from '../core/speech.js';
 import * as notebook from '../items/notebook.js';
 import * as reading from '../core/reading.js';
+import * as sheets from './sheets.js';
+import { setDictContext } from '../core/dict.js';
 
 // maths-like subjects write on squared paper; the rest on lined paper
 const SQUARED = /מתמטיק|חשבון|גאומטר|גיאומטר|הנדס|פיזיק|כימי|סטטיסטיק/;
@@ -18,6 +20,7 @@ const PAPER_NAME = { grid: 'משובץ', lines: 'שורות' };
 const langOf = s => s.lang || (/אנגלית|english/i.test(s.name) ? 'en' : 'he');
 const SUGGESTED = ['מתמטיקה', 'לשון', 'אנגלית', 'היסטוריה', 'תנ״ך', 'ספרות', 'מדעים', 'ביולוגיה', 'אזרחות', 'גאוגרפיה'];
 const SUBTABS = [
+  ['contents', 'תוכן המחברת'],
   ['lessons', 'שיעורים שוטפים בכיתה'],
   ['practice', 'תרגילים ותרגול בבית'],
   ['exams', 'הכנה למבחן ומבחנים'],
@@ -37,12 +40,19 @@ const statusBadge = l => l.status === 'approved' ? '<span class="badge ok">מא�
 // ---------- routes ----------
 export const home = (main, { go }) => open(main, go, {});
 export const adding = (main, { go }) => open(main, go, { adding: true });
-export const subject = (main, id, { go }) => open(main, go, { subjectId: id });
+// picking a notebook opens its table of contents
+export const subject = (main, id, { go }) => open(main, go, { subjectId: id, tab: 'contents' });
 export const subjectTab = (main, id, tab, { go }) => open(main, go, { subjectId: id, tab });
 export async function lesson(main, id, { go }) {
   const l = await db.get('lessons', id);
   if (!l) return go('');
   return open(main, go, { subjectId: l.subjectId, lessonId: id });
+}
+// a homework or practice sheet opens beside the notebooks, like a lesson
+export async function sheet(main, id, { go }) {
+  const it = await db.get('items', id);
+  if (!it) return go('');
+  return open(main, go, { subjectId: it.subjectId, sheetId: id });
 }
 // old links to a single page open its lesson
 export async function item(main, id, { go }) {
@@ -54,7 +64,7 @@ export async function item(main, id, { go }) {
 const editing = { shelf: false, lessons: false };
 const here = () => location.hash.replace(/^#\/?/, '');
 
-async function open(main, go, { subjectId, tab = 'lessons', lessonId, adding = false }) {
+async function open(main, go, { subjectId, tab = 'lessons', lessonId, sheetId, adding = false }) {
   const subjects = (await db.all('subjects')).sort((a, b) => a.order - b.order);
   const lessons = await db.all('lessons');
   if (!subjects.length) adding = true;
@@ -73,6 +83,7 @@ async function open(main, go, { subjectId, tab = 'lessons', lessonId, adding = f
 
   const desk = main.querySelector('#desk');
   if (adding) return addSubject(desk, go, subjects);
+  if (sheetId) return sheets.view(desk, go, s, sheetId, { subjIco, lang: langOf(s) });
   return notebookDesk(desk, go, s, lessons.filter(l => l.subjectId === s.id), tab, lessonId);
 }
 
@@ -195,11 +206,19 @@ async function notebookDesk(desk, go, s, lessons, tab, lessonId) {
   if (tab === 'lessons' && !lessons.length && !s.started) { go('lesson/' + (await newLesson(s)).id); return; }
   lessons.sort(byOrder);
   const approved = lessons.filter(l => l.status === 'approved').length;
+  const units = unitsOf(lessons).filter(Boolean).length;
+  const toc = tab === 'contents', kind = { practice: 'homework', exams: 'exam' }[tab];
+  const title = { contents: 'תוכן המחברת – ', practice: 'תרגילים ותרגול בבית – ', exams: 'הכנה למבחן – ' }[tab] || '';
+  const sub = tab === 'exams' ? 'צילום דפי תרגול ותרגול שאלה אחר שאלה'
+    : tab === 'practice' ? 'תרגילי בית: מקלידים, כותבים בעט או מכתיבים את התשובות'
+    : lessons.length ? `${toc && units ? count(units, 'יחידת לימוד', 'יחידות לימוד') + ' · ' : ''}${count(lessons.length, 'דף שיעור', 'דפי שיעור')} · ${approved} מאושרים` : 'עוד אין דפי שיעור';
   desk.innerHTML = `
     <header class="desk-head">
-      <div class="who">${subjIco(s, 'lg')}<div><h1>${esc(s.name)}</h1>
-        <p class="sub">${lessons.length ? `${count(lessons.length, 'דף שיעור', 'דפי שיעור')} · ${approved} מאושרים` : 'עוד אין דפי שיעור'}</p></div></div>
-      <button class="btn primary" id="newLesson">${ICON.noteAdd}<span>פתיחת דף שיעור חדש</span></button>
+      <div class="who">${subjIco(s, 'lg')}<div><h1>${title}${esc(s.name)}</h1><p class="sub">${sub}</p></div></div>
+      <div class="head-acts">
+        ${toc && lessons.length ? `<button class="btn soft" id="readToc">${ICON.speaker}<span>הקראת תוכן העניינים</span></button>` : ''}
+        ${kind ? sheets.headButtons(kind) : `<button class="btn primary" id="newLesson">${ICON.noteAdd}<span>פתיחת דף שיעור חדש</span></button>`}
+      </div>
     </header>
     <div class="subtabs" role="tablist" aria-label="חלקי המחברת">${SUBTABS.map(([id, label]) =>
       `<button class="subtab" role="tab" data-tab="${id}" aria-selected="${id === tab}">${label}</button>`).join('')}</div>
@@ -207,18 +226,19 @@ async function notebookDesk(desk, go, s, lessons, tab, lessonId) {
     <div class="nav"><button class="btn ghost" id="delSubject">מחיקת המחברת</button></div>`;
 
   desk.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => go(`subject/${s.id}/${b.dataset.tab}`));
-  desk.querySelector('#newLesson').onclick = async () => go('lesson/' + (await newLesson(s, lessons)).id);
+  const nl = desk.querySelector('#newLesson');
+  if (nl) nl.onclick = async () => go('lesson/' + (await newLesson(s, lessons)).id);
   twoTap(desk.querySelector('#delSubject'), 'בטוח? יימחקו כל הדפים במחברת', async () => { await db.deleteSubject(s.id); go(''); });
 
   const body = desk.querySelector('#tabBody');
+  if (tab === 'contents') return contentsTab(body, go, s, lessons, desk.querySelector('#readToc'));
   if (tab === 'lessons') return lessonsTab(body, go, s, lessons, lessonId);
+  if (kind) return sheets.tab(body, desk, go, s, kind, { lessons, items: await db.all('items'), lang: langOf(s) });
   soonTab(body, tab);
 }
 
 function soonTab(body, tab) {
   const cards = {
-    practice: [['תרגילי בית מהשיעורים', 'מכל שיעור מאושר אפשר יהיה ליצור תרגיל בית. כל שדה תשובה יאפשר לכתוב, להקליט או לשמוע.', ICON.quiz]],
-    exams: [['הכנה למבחן', 'צילום דפי תרגול וסיכומים, ויצירת תרגילים ומבחן לדוגמה מכל מה שנאסף במחברת.', ICON.camera]],
     sources: [['מקורות עזר פתוחים', 'הסברים ותרגילים ממקורות פתוחים ואמינים, שמתאימים לנושא של השיעור.', ICON.books]],
   }[tab];
   setTips(['החלק הזה עוד בבנייה. בינתיים אפשר לכתוב דפי שיעור בלשונית "שיעורים בכיתה".']);
@@ -228,6 +248,184 @@ function soonTab(body, tab) {
       ${sayLine(text, 'p', 'why')}
       <div><button class="btn soft" disabled>${icon}<span>${title}</span></button></div>
     </article>`).join('')}</div>`;
+}
+
+// ---------- the notebook's table of contents: its lessons, grouped in units ----------
+// a lesson may belong to a unit (lesson.unit, a name); units keep the order of their first lesson
+const unitsOf = lessons => [...new Set(lessons.map(l => l.unit || ''))];
+const pagesIn = (items, id) => items.filter(i => i.lessonId === id && i.type === 'notebook').flatMap(it => it.state.blocks || []);
+// what is on the page, in a few words: "דף שורות · טקסט"
+function describe(bs) {
+  const parts = [bs.some(b => b.type === 'scan') && 'דף סרוק', bs.some(b => (b.text || '').trim()) && 'טקסט', bs.some(b => b.strokes?.length) && 'שרטוט'].filter(Boolean);
+  return parts.join(' + ') || 'ריק';
+}
+const textIn = bs => bs.map(b => (b.text || '').trim()).filter(Boolean).join(' ');
+const FILTERS = [
+  ['all', 'הכל'],
+  ['approved', 'שיעורים מאושרים'],
+  ['draft', 'ממתין לאישור'],
+  ['photo', 'דפים מצולמים'],
+];
+
+async function contentsTab(body, go, s, lessons, readBtn) {
+  const items = await db.all('items');
+  const info = new Map(lessons.map(l => { const bs = pagesIn(items, l.id); return [l.id, { bs, text: textIn(bs), photo: bs.some(b => b.type === 'scan') }]; }));
+  setTips(['כאן רואים את כל המחברת: כל דפי השיעור, לפי יחידות.', 'לוחצים על "סידור ליחידות" כדי לקבץ שיעורים לפי נושא.']);
+  if (!lessons.length) {
+    body.innerHTML = `<section class="soon-card">${sayLine('עוד אין דפי שיעור במחברת הזו. לוחצים על "פתיחת דף שיעור חדש" כדי להתחיל.', 'p', 'why')}</section>`;
+    return;
+  }
+  let filter = 'all', query = '', arranging = false;
+  const passes = l => {
+    const x = info.get(l.id);
+    if (filter === 'approved' && l.status !== 'approved') return false;
+    if (filter === 'draft' && l.status === 'approved') return false;
+    if (filter === 'photo' && !x.photo) return false;
+    if (!query) return true;
+    return [l.name, l.unit || '', shortDate(l.createdAt), x.text].join(' ').toLowerCase().includes(query);
+  };
+  const countOf = f => f === 'all' ? lessons.length : lessons.filter(l => f === 'approved' ? l.status === 'approved' : f === 'draft' ? l.status !== 'approved' : info.get(l.id).photo).length;
+  const unitNames = () => unitsOf(lessons).filter(Boolean);
+
+  const row = l => {
+    const x = info.get(l.id), ok = l.status === 'approved';
+    const ico = x.photo ? ICON.camera : ok ? ICON.sparkle : ICON.notes;
+    const pick = arranging ? `
+      <select class="unit-pick" data-unit-of="${l.id}" aria-label="היחידה של ${esc(l.name)}">
+        <option value="">בלי יחידה</option>
+        ${unitNames().map(u => `<option ${u === l.unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}
+        <option value="+">+ יחידה חדשה…</option>
+      </select>` : '';
+    return `
+      <div class="toc-row" data-row="${l.id}">
+        <span class="toc-ico ${ok ? '' : 'pending'}" aria-hidden="true">${ico}</span>
+        <div class="toc-text">
+          <span class="toc-title">${esc(l.name)}</span>
+          <span class="toc-sub">${describe(x.bs)} · ${shortDate(l.createdAt)}</span>
+        </div>
+        <div class="toc-acts">
+          ${pick || statusBadge(l)}
+          <button class="icon-btn" data-say-lesson="${l.id}" aria-label="הקראת השיעור">${ICON.speaker}</button>
+          <button class="btn ${ok ? 'soft' : 'primary'} small" data-open="${l.id}">פתיחה</button>
+        </div>
+      </div>`;
+  };
+  const draw = () => {
+    const shown = lessons.filter(passes);
+    const groups = unitsOf(lessons).map(u => [u, shown.filter(l => (l.unit || '') === u)]).filter(([, ls]) => ls.length);
+    const named = groups.some(([u]) => u);
+    body.innerHTML = `
+      <div class="toc-bar">
+        <div class="filters" role="group" aria-label="סינון לפי סוג">
+          ${FILTERS.map(([f, label]) => `<button class="mini" data-filter="${f}" aria-pressed="${f === filter}">${label}${f === 'all' ? ` (${lessons.length})` : ''}</button>`).filter((b, i) => i === 0 || countOf(FILTERS[i][0])).join('')}
+        </div>
+        <div class="toc-tools">
+          <label class="toc-search">${ICON.search}<input type="search" id="tocFind" value="${esc(query)}" placeholder="חיפוש נושא או תאריך…" aria-label="חיפוש במחברת"></label>
+          <button class="mini" id="arrange" aria-pressed="${arranging}">${arranging ? 'סיום סידור' : 'סידור ליחידות'}</button>
+        </div>
+      </div>
+      ${groups.length ? groups.map(([u, ls]) => `
+        <section class="toc-unit" aria-label="${esc(u || 'דפי השיעור')}">
+          <header class="toc-head">
+            <div>
+              ${arranging && u ? `<input class="unit-name" data-rename="${esc(u)}" value="${esc(u)}" aria-label="שם היחידה">` : `<h3>${esc(u || (named ? 'בלי יחידה' : 'דפי השיעור'))}</h3>`}
+              <p class="toc-sub">${count(ls.length, 'דף שיעור', 'דפי שיעור')} · ${ls.filter(l => l.status === 'approved').length} מאושרים</p>
+            </div>
+            <button class="mini" data-say-unit="${esc(u)}">${ICON.speaker}<span>הקראת ${u ? 'היחידה' : 'הרשימה'}</span></button>
+          </header>
+          <div class="toc-rows">${ls.map(row).join('')}</div>
+        </section>`).join('') : `<section class="soon-card">${sayLine('לא מצאתי דפים שמתאימים לחיפוש.', 'p', 'why')}</section>`}
+      ${glossaryHTML()}`;
+    wire();
+  };
+  const saveUnit = async (l, unit) => {
+    unit = (unit || '').trim();
+    if (unit) l.unit = unit; else delete l.unit;
+    await db.put('lessons', l);
+  };
+  // words she saved from the dictionary while reading a lesson
+  const words = () => (s.glossary || []).filter(w => !query || [w.word, w.sub, w.text].join(' ').toLowerCase().includes(query));
+  const glossaryHTML = () => {
+    const ws = words();
+    if (!ws.length) return '';
+    return `
+      <section class="toc-unit glossary" aria-label="מילון המחברת">
+        <header class="toc-head">
+          <div><h3>מילון המחברת</h3><p class="toc-sub">${ws.length === 1 ? 'מילה אחת' : ws.length + ' מילים'} ששמרת מהמילון</p></div>
+          <button class="mini" data-say-words>${ICON.speaker}<span>הקראת המילים</span></button>
+        </header>
+        <div class="toc-rows">${ws.map(w => `
+          <div class="toc-row" data-word="${esc(w.word)}">
+            <span class="toc-ico" aria-hidden="true">${ICON.dict}</span>
+            <div class="toc-text">
+              <span class="toc-title"><bdi>${esc(w.word)}</bdi>${w.sub ? ` <span class="gl-sub" dir="auto">${esc(w.sub)}</span>` : ''}</span>
+              ${w.text ? `<span class="toc-sub" dir="auto">${esc(w.text)}</span>` : ''}
+              ${w.example ? `<span class="toc-sub gl-ex">"${esc(w.example)}"</span>` : ''}
+            </div>
+            <div class="toc-acts">
+              <button class="icon-btn" data-say-word aria-label="הקראת המילה">${ICON.speaker}</button>
+              <button class="mini" data-drop-word aria-label="הסרה מהמילון">הסרה</button>
+            </div>
+          </div>`).join('')}</div>
+      </section>`;
+  };
+  const wordLine = w => [w.word, w.sub, w.text].filter(Boolean).join('. ');
+  const lessonLine = l => `${l.name}. ${info.get(l.id).text.slice(0, 280)}`;
+  const wire = () => {
+    body.querySelectorAll('[data-filter]').forEach(b => b.onclick = () => { filter = b.dataset.filter; draw(); });
+    const find = body.querySelector('#tocFind');
+    find.oninput = () => {
+      query = find.value.trim().toLowerCase();
+      const at = find.selectionStart;
+      draw();
+      const again = body.querySelector('#tocFind');
+      again.focus(); again.setSelectionRange(at, at);
+    };
+    body.querySelector('#arrange').onclick = () => { arranging = !arranging; draw(); };
+    body.querySelectorAll('[data-open]').forEach(b => b.onclick = () => go('lesson/' + b.dataset.open));
+    body.querySelectorAll('[data-say-lesson]').forEach(b => b.onclick = () => {
+      const l = lessons.find(v => v.id === b.dataset.sayLesson);
+      speakQueue([{ text: lessonLine(l), el: b.closest('.toc-row') }]);
+    });
+    body.querySelector('[data-say-words]')?.addEventListener('click', e => speakQueue(words().map(w => ({ text: wordLine(w), el: body.querySelector(`[data-word="${CSS.escape(w.word)}"]`) }))));
+    body.querySelectorAll('[data-say-word]').forEach(b => b.onclick = () => {
+      const w = s.glossary.find(x => x.word === b.closest('[data-word]').dataset.word);
+      speakQueue([{ text: wordLine(w), el: b.closest('.toc-row') }]);
+    });
+    body.querySelectorAll('[data-drop-word]').forEach(b => twoTap(b, 'בטוח?', async () => {
+      const word = b.closest('[data-word]').dataset.word;
+      s.glossary = s.glossary.filter(x => x.word !== word);
+      await db.put('subjects', s);
+      draw();
+    }));
+    body.querySelectorAll('[data-say-unit]').forEach(b => b.onclick = () => {
+      const u = b.dataset.sayUnit, ls = lessons.filter(l => (l.unit || '') === u && passes(l));
+      speakQueue([{ text: u || 'דפי השיעור', el: b }, ...ls.map(l => ({ text: l.name, el: body.querySelector(`[data-row="${l.id}"]`) }))]);
+    });
+    // a new unit is named in place of the menu that asked for it
+    body.querySelectorAll('[data-unit-of]').forEach(sel => sel.onchange = async () => {
+      const l = lessons.find(v => v.id === sel.dataset.unitOf);
+      if (sel.value !== '+') { await saveUnit(l, sel.value); return draw(); }
+      const box = Object.assign(document.createElement('input'), { className: 'unit-name', placeholder: 'שם היחידה', ariaLabel: 'שם היחידה החדשה' });
+      sel.replaceWith(box);
+      box.focus();
+      let done = false;
+      const finish = async ok => { if (done) return; done = true; if (ok && box.value.trim()) await saveUnit(l, box.value); draw(); };
+      box.addEventListener('keydown', e => { if (e.key === 'Enter') finish(true); if (e.key === 'Escape') finish(false); });
+      box.addEventListener('blur', () => finish(true));
+    });
+    body.querySelectorAll('[data-rename]').forEach(inp => inp.onchange = async () => {
+      const name = inp.value.trim();
+      if (!name) { inp.value = inp.dataset.rename; return; }
+      for (const l of lessons.filter(v => v.unit === inp.dataset.rename)) await saveUnit(l, name);
+      draw();
+    });
+  };
+  if (readBtn) readBtn.onclick = () => speakQueue(unitsOf(lessons).flatMap(u => [
+    ...(u ? [{ text: u, el: null }] : []),
+    ...lessons.filter(l => (l.unit || '') === u).map(l => ({ text: l.name, el: body.querySelector(`[data-row="${l.id}"]`) })),
+  ]));
+  draw();
 }
 
 // ---------- class lessons: the list, and the open lesson beside it ----------
@@ -249,8 +447,8 @@ async function lessonsTab(body, go, s, lessons, lessonId) {
   const closed = !editing.lessons && state.prefs.pages === 'closed';
   const card = l => {
     return `<button class="lcard" data-lesson="${l.id}" aria-current="${cur && cur.id === l.id}" title="${esc(l.name)}">
-      <span class="top"><span class="t">${esc(l.name)}</span><span class="d">${shortDate(l.createdAt)}</span></span>
-      <span class="bottom"><span>${contents(l)}</span>${statusBadge(l)}</span>
+      <span class="top"><span class="t">${esc(l.name)}</span>${statusBadge(l)}</span>
+      <span class="bottom"><span>${contents(l)}</span><span class="d">${shortDate(l.createdAt)}</span></span>
     </button>`;
   };
   const editCard = (l, i) => `
@@ -332,20 +530,15 @@ function lessonSheet(el, go, s, l, page, card) {
       <header class="sheet-head">
         <div class="sheet-title">
           <input class="title-input" id="lessonName" value="${esc(l.name)}" aria-label="שם השיעור">
-          <p class="sub">${fmtDate(l.createdAt)} <span class="saved" id="saved" aria-live="polite"></span></p>
+          <p class="sub">${esc(s.name)} <span class="saved" id="saved" aria-live="polite"></span></p>
         </div>
         <div class="actions">
-          <div class="pill-group" role="group" aria-label="שמיעה">
-            <button class="pill" id="readAll">${ICON.speaker}<span>הקראת הדף</span></button>
-            <button class="pill" id="recNote">${ICON.mic}<span>הכתבה</span></button>
-          </div>
-          <div class="pill-group" role="group" aria-label="הוספת דף">
-            <button class="pill" id="addDraw">${ICON.noteAdd}<span>דף ${PAPER_NAME[paperOf(s)]}</span></button>
-            <label class="pill" id="addScan">${ICON.camera}<span>דף מצולם</span><input type="file" accept="image/*" hidden></label>
-          </div>
-          <div class="pill-group" role="group" aria-label="סידור">
-            <button class="pill" disabled>${ICON.sparkle}<span>סדר וארגן</span>${soon}</button>
-          </div>
+          <button class="act lead" id="readAll">${ICON.speaker}<span>הקראת הדף</span></button>
+          <button class="act" id="recNote"><span class="rec">${ICON.mic}</span><span>הכתבה</span></button>
+          <span class="act-sep" aria-hidden="true"></span>
+          <button class="act" id="addDraw">${ICON.noteAdd}<span>דף ${PAPER_NAME[paperOf(s)]}</span></button>
+          <label class="act" id="addScan">${ICON.camera}<span>דף מצולם</span><input type="file" accept="image/*" hidden></label>
+          <span class="act-sep" aria-hidden="true"></span>
           ${reading.picker(reading.readOf(s), s.name)}
           <button class="icon-btn" id="full" aria-pressed="false"></button>
         </div>
@@ -354,7 +547,7 @@ function lessonSheet(el, go, s, l, page, card) {
       <footer class="sheet-foot">
         <button class="btn soft" disabled>${ICON.books}<span>תגבור ממקורות פתוחים</span>${soon}</button>
         <div class="group">
-          <button class="btn soft" disabled>${ICON.quiz}<span>הכן תרגיל בית</span>${soon}</button>
+          <button class="btn soft" id="makeHomework">${ICON.quiz}<span>הכן תרגיל בית</span></button>
           <button class="btn" id="approve"></button>
         </div>
       </footer>
@@ -428,6 +621,15 @@ function lessonSheet(el, go, s, l, page, card) {
     reading.apply(pageBody, r);
     ctl.restyle();
   });
+  // the dictionary takes its examples from this page and saves words to this notebook
+  setDictContext({
+    text: () => textIn(page.state?.blocks || []),
+    saved: () => s.glossary || [],
+    save: async w => {
+      s.glossary = [...(s.glossary || []).filter(x => x.word !== w.word), { ...w, lesson: l.name }];
+      await db.put('subjects', s);
+    },
+  });
   el.querySelector('#readAll').onclick = () => ctl.readAloud();
   el.querySelector('#addDraw').onclick = () => ctl.addDrawing();
   const scanInput = el.querySelector('#addScan input');
@@ -439,6 +641,8 @@ function lessonSheet(el, go, s, l, page, card) {
     try { await ctl.addScan(f); } catch (e) { savedEl.textContent = 'לא הצלחתי לפתוח את התמונה. נסי תמונה אחרת.'; }
   };
   el.querySelector('#recNote').onclick = () => ctl.dictate();
+  // homework from this lesson: a sheet that remembers where it came from, for the teacher's questions
+  el.querySelector('#makeHomework').onclick = async () => go('sheet/' + (await sheets.create(s, 'homework', { fromLesson: l, title: 'תרגיל בית – ' + l.name })).id);
   approveBtn.onclick = async () => {
     l.status = l.status === 'approved' ? 'draft' : 'approved';
     showStatus();
@@ -452,6 +656,7 @@ function lessonSheet(el, go, s, l, page, card) {
     document.removeEventListener('webkitfullscreenchange', onNative);
     document.removeEventListener('keydown', onKey);
     offLook();
+    setDictContext(null);
     ctl.dispose();
     if (document.body.classList.contains('focus')) setFull(false);
     if (t) { clearTimeout(t); page.updatedAt = Date.now(); db.put('items', page); db.put('lessons', l); }

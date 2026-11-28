@@ -78,14 +78,66 @@ async function enHe(word) {
   return out.slice(0, 5);
 }
 
+// English to English: a short explanation of an English word
+async function enDef(word) {
+  const r = await fetch(`https://en.wiktionary.org/api/rest_v1/page/definition/${encodeURIComponent(word.toLowerCase())}`);
+  if (!r.ok) return [];
+  const d = await r.json();
+  return (d.en || []).map(e => ({ kind: POS[e.partOfSpeech] || '', meanings: e.definitions.map(x => short(textOf(x.definition)).split(/(?<=\.)\s/)[0]).filter(Boolean).slice(0, 3) }))
+    .filter(e => e.meanings.length);
+}
+const settled = p => p.then(v => v, () => []);
+const firstPart = s => s.split(/[;,]/)[0].trim();
+
+// one card for a word: the word, a line under it, and labelled sections of meanings
+async function lookCard(mode, word) {
+  if (HE.test(word)) {
+    const [he, en] = await Promise.all([settled(heHe(word)), settled(heEn(word))]);
+    if (!he.length && !en.length) return null;
+    const head = he[0]?.word || word, eng = [...new Set(en.flatMap(e => e.meanings))];
+    if (mode === 'he' || !eng.length) return {
+      word: head, sub: eng[0] ? firstPart(eng[0]) : '', kind: en[0]?.kind || '',
+      sections: [
+        he.length && { label: 'הסבר פשוט', items: he[0].meanings.slice(0, 2) },
+        he[0]?.meanings.length > 2 && { label: 'עוד פירושים', items: he[0].meanings.slice(2), small: true },
+        !he.length && { label: 'באנגלית', items: eng.slice(0, 3) },
+      ].filter(Boolean),
+    };
+    return {
+      word: head, sub: '', kind: en[0]?.kind || '',
+      sections: [{ label: 'באנגלית', items: eng.slice(0, 3) }, he.length && { label: 'הסבר בעברית', items: he[0].meanings.slice(0, 1), small: true }].filter(Boolean),
+    };
+  }
+  const [tr, def] = await Promise.all([settled(enHe(word)), settled(enDef(word))]);
+  if (!tr.length && !def.length) return null;
+  const heb = [...new Set(tr.flatMap(t => t.meanings))];
+  return {
+    word, sub: heb.slice(0, 2).join(', '), kind: def[0]?.kind || '',
+    sections: [
+      heb.length && { label: 'בעברית', items: heb.slice(0, 5) },
+      def.length && { label: 'הסבר באנגלית', items: def[0].meanings.slice(0, 2), small: true },
+    ].filter(Boolean),
+  };
+}
+
 async function look(mode, word) {
   const key = mode + ':' + word;
   if (!cache.has(key)) {
-    const p = (mode === 'he' ? heHe(word) : HE.test(word) ? heEn(word) : enHe(word));
+    const p = lookCard(mode, word);
     cache.set(key, p);
     p.catch(() => cache.delete(key));
   }
   return cache.get(key);
+}
+
+// the open lesson tells the dictionary its text (for an example) and its notebook (for saving words)
+let context = null;
+export const setDictContext = ctx => { context = ctx; refresh(); };
+const plainHe = s => s.replace(/[֑-ׇ]/g, '');
+function exampleFor(word) {
+  if (!context) return '';
+  const w = plainHe(word).toLowerCase();
+  return context.text().split(/(?<=[.!?])\s+|\n+/).map(x => x.trim()).find(x => x && plainHe(x).toLowerCase().includes(w)) || '';
 }
 
 // ---------- the panel ----------
@@ -99,40 +151,55 @@ document.addEventListener('focusin', e => {
 function build() {
   panel = document.createElement('section');
   panel.className = 'calc dict';
-  panel.setAttribute('aria-label', 'מילון');
+  panel.setAttribute('aria-label', 'מילון מונגש');
   panel.innerHTML = `
     <header class="calc-head">
-      <h2 class="dict-title"></h2>
-      <button class="calc-close" aria-label="סגירה">×</button>
+      <span class="dict-ico">${ICON.dict}</span>
+      <h2>מילון מונגש <span class="muted-sm dict-mode"></span></h2>
+      <button class="calc-close" aria-label="סגירת המילון">×</button>
     </header>
     <form class="dict-find">
-      <input class="dict-in" data-no-voice dir="auto" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="מילה לחיפוש">
+      <label class="dict-search">${ICON.search}<input class="dict-in" data-no-voice dir="auto" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="חיפוש מילה במילון"></label>
       <button class="btn primary" type="submit">חיפוש</button>
     </form>
     <div class="dict-out" aria-live="polite"></div>`;
   document.body.appendChild(panel);
   const input = panel.querySelector('.dict-in'), out = panel.querySelector('.dict-out');
-  const hintFor = () => mode === 'he' ? 'כותבים מילה בעברית ומקבלים את הפירוש שלה.' : 'כותבים מילה באנגלית או בעברית ומקבלים את התרגום.';
+  const hintFor = () => mode === 'he' ? 'כותבים מילה בעברית ומקבלים הסבר פשוט, ומתחתיו את המילה באנגלית.' : 'כותבים מילה באנגלית או בעברית ומקבלים את התרגום.';
   const markModes = () => {
-    panel.querySelector('.dict-title').textContent = 'מילון ' + DICTS[mode];
+    panel.querySelector('.dict-mode').textContent = DICTS[mode];
     input.placeholder = mode === 'he' ? 'מילה בעברית' : 'מילה באנגלית או בעברית';
     if (!input.value.trim()) out.innerHTML = `<p class="dict-note">${hintFor()}</p>`;
   };
 
-  let results = [], asked = 0;
-  const show = (word, list) => {
-    results = list;
-    if (!list.length) { out.innerHTML = `<p class="dict-note">לא מצאתי את "${esc(word)}". כדאי לבדוק את האיות.</p>`; return; }
-    out.innerHTML = list.map((r, i) => `
+  let found = null, example = '', asked = 0;
+  const savedHere = w => !!context && context.saved().some(x => x.word === w);
+  const show = (word, c) => {
+    found = c;
+    if (!c) { out.innerHTML = `<p class="dict-note">לא מצאתי את "${esc(word)}". כדאי לבדוק את האיות.</p>`; return; }
+    example = exampleFor(word);
+    const dirOf = t => HE.test(t) ? 'rtl' : 'ltr';
+    out.innerHTML = `
       <article class="dict-card">
-        <div class="dict-word">
-          <bdi>${esc(r.word)}</bdi>${r.kind ? `<span class="muted-sm">${esc(r.kind)}</span>` : ''}
-          <button class="calc-say" data-say="${i}" aria-label="הקראה">${ICON.speaker}</button>
+        <div class="dict-top">
+          <div class="dict-word">
+            <bdi class="dict-head">${esc(c.word)}</bdi>
+            ${c.sub ? `<span class="dict-sub" dir="${dirOf(c.sub)}">${esc(c.sub)}</span>` : ''}
+            ${c.kind ? `<span class="muted-sm">${esc(c.kind)}</span>` : ''}
+          </div>
+          <button class="btn primary small" data-say>${ICON.speaker}<span>הקראה</span></button>
         </div>
-        ${r.gloss ? `<p class="dict-gloss" dir="ltr">${esc(r.gloss)}</p>` : ''}
-        <ul class="dict-meanings">${r.meanings.map(m => `<li dir="${HE.test(m) ? 'rtl' : 'ltr'}">${esc(m)}</li>`).join('')}</ul>
-        <button class="btn soft small" data-put="${i}">הוספה לדף</button>
-      </article>`).join('');
+        ${c.sections.map(sec => `
+          <div class="dict-sec ${sec.small ? 'small' : ''}">
+            <span class="dict-label">${sec.label}</span>
+            <ul class="dict-meanings">${sec.items.map(m => `<li dir="${dirOf(m)}">${esc(m)}</li>`).join('')}</ul>
+          </div>`).join('')}
+        ${example ? `<div class="dict-example"><span class="dict-label">דוגמה מהשיעור</span><p>"${esc(example)}"</p></div>` : ''}
+      </article>
+      <div class="dict-acts">
+        ${context ? `<button class="btn soft" data-keep ${savedHere(c.word) ? 'disabled' : ''}>${ICON.checkCircle}<span>${savedHere(c.word) ? 'שמור במילון המחברת' : 'שמירה במילון המחברת'}</span></button>` : ''}
+        <button class="btn soft" data-put>הוספה לדף</button>
+      </div>`;
   };
   const find = async () => {
     const word = input.value.trim();
@@ -140,22 +207,28 @@ function build() {
     if (mode === 'he' && !HE.test(word)) { out.innerHTML = '<p class="dict-note">במילון עברית–עברית כותבים מילה בעברית.</p>'; return; }
     const my = ++asked;
     out.innerHTML = '<p class="dict-note">מחפשת…</p>';
-    try { const list = await look(mode, word); if (my === asked) show(word, list); }
+    try { const c = await look(mode, word); if (my === asked) show(word, c); }
     catch (e) { if (my === asked) out.innerHTML = `<p class="dict-note err">${navigator.onLine ? 'המילון לא ענה. נסי שוב בעוד רגע.' : 'אין חיבור לאינטרנט. המילון צריך אינטרנט.'}</p>`; }
   };
   panel.querySelector('.dict-find').addEventListener('submit', e => { e.preventDefault(); find(); });
   refresh = () => { markModes(); if (input.value.trim()) find(); };
   panel.querySelector('.calc-close').onclick = () => toggleDict(false);
-  out.addEventListener('click', e => {
-    const say = e.target.closest('[data-say]'), put = e.target.closest('[data-put]');
-    if (say) {
-      const r = results[+say.dataset.say];
-      speakQueue([{ text: r.word, el: null }, ...r.meanings.map(m => ({ text: m, el: null }))]);
+  out.addEventListener('click', async e => {
+    if (!found) return;
+    const c = found, main = c.sections[0]?.items || [];
+    if (e.target.closest('[data-say]')) {
+      speakQueue([{ text: c.word, el: null }, ...(c.sub ? [{ text: c.sub, el: null }] : []), ...main.slice(0, 2).map(m => ({ text: m, el: null }))]);
     }
+    const keep = e.target.closest('[data-keep]');
+    if (keep && context) {
+      await context.save({ word: c.word, sub: c.sub, text: main[0] || '', example, at: Date.now() });
+      keep.disabled = true;
+      keep.querySelector('span').textContent = 'שמור במילון המחברת';
+    }
+    const put = e.target.closest('[data-put]');
     if (put) {
-      const r = results[+put.dataset.put];
       if (!lastBox || !lastBox.isConnected) { put.textContent = 'קודם לוחצים על הדף'; return; }
-      const line = `${r.word} – ${r.meanings.slice(0, 2).join(', ')}`;
+      const line = `${c.word} – ${(c.sub ? [c.sub] : []).concat(main.slice(0, 1)).join(': ')}`;
       const at = lastBox.selectionStart ?? lastBox.value.length;
       const before = lastBox.value.slice(0, at), sep = before && !before.endsWith('\n') ? '\n' : '';
       lastBox.value = before + sep + line + '\n' + lastBox.value.slice(lastBox.selectionEnd ?? at);
