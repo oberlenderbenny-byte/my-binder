@@ -92,7 +92,7 @@ export function mount(box, b, { save, name, lang = 'he', onRead = null }) {
   const cv = stage.querySelector('canvas'), ctx = cv.getContext('2d');
   const layer = stage.querySelector('.scan-marks');
   const hint = box.querySelector('.scan-hint');
-  let mode = 'view', w = 0, live = null, rec = null, playing = null;
+  let mode = 'view', w = 0, live = null, rec = null, playing = null, by = null;
 
   const erasing = () => mode === 'pen' && penTool() === 'eraser';
   const setMode = m => {
@@ -221,6 +221,12 @@ export function mount(box, b, { save, name, lang = 'he', onRead = null }) {
     if (who === 'pen') { if (how === 'view') how = 'pen'; }  // the Apple Pencil always writes
     else if (how === 'view') return;
     else if (who === 'palm' && how === 'pen') return;  // a hand on the page
+    // one pointer at a time: another finger never joins its line, but the Pencil takes over from a finger
+    if (by && by.id !== e.pointerId) {
+      if (who !== 'pen' || by.type === 'pen' || !live) return;
+      if (!live.kind) b.strokes = b.strokes.filter(x => x !== live);
+      live = null;
+    }
     e.preventDefault();
     const [x, y] = at(e);
     if (how === 'text') {
@@ -235,6 +241,7 @@ export function mount(box, b, { save, name, lang = 'he', onRead = null }) {
       return;
     }
     try { cv.setPointerCapture(e.pointerId); } catch (err) {}
+    by = { id: e.pointerId, type: e.pointerType };
     live = how === 'measure'
       ? { id: uid(), t: Date.now(), kind: 'measure', x, y, x2: x, y2: y, text: '' }
       : { t: Date.now(), ...penStroke(), pts: [x, y] };
@@ -242,13 +249,15 @@ export function mount(box, b, { save, name, lang = 'he', onRead = null }) {
     redraw();
   });
   cv.addEventListener('pointermove', e => {
-    if (!live) return;
+    if (!live || by?.id !== e.pointerId) return;
     const evs = e.getCoalescedEvents?.() || [];
     if (live.kind === 'measure') [live.x2, live.y2] = at(e);
     else for (const ev of evs.length ? evs : [e]) live.pts.push(...at(ev));
     redraw();
   });
-  const end = () => {
+  const end = e => {
+    if (by?.id !== e.pointerId) return;
+    by = null;
     if (!live) return;
     const m = live; live = null;
     if (m.kind === 'measure') {
@@ -297,7 +306,7 @@ export function mount(box, b, { save, name, lang = 'he', onRead = null }) {
       b.ocr = text; b.ocrSure = Math.round(confidence); b.ocrMarks = [];
       save(); onRead?.();
     } catch (e) {
-      hint.textContent = navigator.onLine ? 'קריאת הטקסט לא הצליחה. נסי שוב.' : 'בפעם הראשונה צריך אינטרנט כדי להוריד את קורא הטקסט.';
+      hint.textContent = navigator.onLine ? 'קריאת הטקסט לא הצליחה. נסי שוב.' : 'אין חיבור לאינטרנט. קורא הטקסט צריך אינטרנט עד שהוא נשמר באייפד. נסי שוב כשיש חיבור.';
     }
   });
   const exBtn = box.querySelector('[data-export]');

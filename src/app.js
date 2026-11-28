@@ -73,7 +73,7 @@ function shell(tab) {
         ${tab !== 'binder' ? `<button class="btn soft back-binder" data-go="">${ICON.binder}<span>חזרה לקלסר</span></button>` : ''}
       </div>
       <div class="bar-end">
-        <button class="owl" id="owlBtn" aria-label="טיפים מהינשוף" aria-expanded="false" aria-controls="owlPanel">${ICON.logo}<span class="dot" id="owlDot" hidden></span></button>
+        <button class="owl" id="owlBtn" aria-label="טיפים מהינשוף" aria-expanded="false" aria-controls="owlPanel">${ICON.owl}</button>
         <label class="toggle"><input type="checkbox" id="auto" ${state.prefs.auto ? 'checked' : ''}> הקראה אוטומטית</label>
         <div class="me-wrap">
           <button class="me-pill" id="profileBtn" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="meMenu">
@@ -92,7 +92,7 @@ function shell(tab) {
       </div>
     </div>
     <section class="owl-panel" id="owlPanel" hidden>
-      <div class="owl-head">${ICON.logo}<h2>טיפים מהינשוף</h2><button class="owl-close" id="owlClose" aria-label="סגירה">×</button></div>
+      <div class="owl-head">${ICON.owl}<h2>טיפים מהינשוף</h2><button class="owl-close" id="owlClose" aria-label="סגירה">×</button></div>
       <div class="owl-tips" id="owlTips"></div>
     </section>
     <main id="main" class="app-main" style="display:flex;flex-direction:column;gap:20px"></main>`;
@@ -125,7 +125,18 @@ async function route() {
   // the binder spreads across the iPad; everything else reads better in one calm column
   if (m.tab !== 'binder' && m.tab !== 'settings') main.classList.add('narrow');
   settings.applyLook();
-  const done = (await m.fn(main, ...m.params, { go, pattern: m.pattern })) || null;
+  let done = null;
+  try { done = (await m.fn(main, ...m.params, { go, pattern: m.pattern })) || null; }
+  catch (e) {
+    // the binder couldn't be read (storage blocked or broken): say so plainly, nothing is shown as saved
+    console.error(e);
+    main.innerHTML = `<section class="soon-card" role="alert">
+      <h1>לא הצלחתי לפתוח את הקלסר</h1>
+      <p>ייתכן שהאחסון באייפד מלא, או שהדפדפן חוסם שמירה (למשל בגלישה פרטית). מה שכבר נשמר לא נמחק.</p>
+      <div class="nav"><button class="btn primary" id="retryOpen">לנסות שוב</button><button class="btn ghost" data-go="backup">לגיבוי</button></div>
+    </section>`;
+    main.querySelector('#retryOpen').onclick = () => location.reload();
+  }
   if (my !== seq) { if (done) try { done(); } catch (e) {} return; }  // a newer tap already moved on
   app.replaceChildren(...next.childNodes);
   barHeight();
@@ -155,7 +166,8 @@ window.addEventListener('save-ok', () => document.getElementById('saveAlert')?.r
 const AWAY = 20 * 60e3;
 let autoOpen = true, hiddenAt = 0;
 document.addEventListener('visibilitychange', async () => {
-  if (document.hidden) { hiddenAt = Date.now(); if (updateReady) freshStart(); else db.flushAll(); return; }
+  // the iPad pauses a reading in the background and can leave the voice stuck: end it cleanly
+  if (document.hidden) { hiddenAt = Date.now(); stopSpeaking(); if (updateReady) freshStart(); else db.flushAll(); return; }
   if (!hiddenAt || Date.now() - hiddenAt < AWAY) return;
   const to = await binder.fromTimetable(current());
   if (to) go(to);

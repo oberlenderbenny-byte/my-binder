@@ -363,6 +363,9 @@ export function mount(box, b, { save }) {
   const cv = wrap.querySelector('canvas'), ctx = cv.getContext('2d');
   const ta = wrap.querySelector('textarea');
   let w = 0, h = 0, live = null, arm = null;
+  // the one pointer drawing now: another finger or a resting hand never joins or replaces its line,
+  // but the Pencil arriving while a finger draws takes over (that finger was a palm after all)
+  let by = null;
 
   const snapOn = () => b.paper === 'grid';
   // the page grows with the text: there is always a free line or two at the bottom
@@ -439,6 +442,10 @@ export function mount(box, b, { save }) {
     if (who === 'pen') { if (tool === 'type') tool = 'pencil'; }  // the pencil always writes
     else if (tool === 'type') return;                             // a finger or mouse types
     else if (who === 'palm') return;                              // a hand on the page
+    if (by && by.id !== e.pointerId) {
+      if (who !== 'pen' || by.type === 'pen') return;
+      live = null; if (arm?.drawing) arm = null;
+    }
     e.preventDefault();
     const p = at(e), t = Date.now();
     if (tool === 'axes') {
@@ -450,6 +457,7 @@ export function mount(box, b, { save }) {
       return;
     }
     try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
+    by = { id: e.pointerId, type: e.pointerType };
     if (tool === 'ruler') { const [x, y] = snap(p); live = { t, kind: 'line', x1: x, y1: y, x2: x, y2: y, c: pen.c, w: widthOf('pencil') }; }
     else if (tool === 'tri' || tool === 'rtri') { const [x, y] = snap(p); live = { t, kind: 'tri', right: tool === 'rtri' || undefined, x1: x, y1: y, x2: x, y2: y, c: pen.c, w: widthOf('pencil') }; }
     else if (tool === 'compass') { const [x, y] = snap(p); live = { t, kind: 'circle', x, y, r: 0, c: pen.c, w: widthOf('pencil') }; }
@@ -461,7 +469,7 @@ export function mount(box, b, { save }) {
     redraw();
   });
   wrap.addEventListener('pointermove', e => {
-    if (!live && !(arm && arm.drawing)) return;
+    if (!live && !(arm && arm.drawing) || by?.id !== e.pointerId) return;
     const p = at(e);
     if (arm && arm.drawing) [arm.ax, arm.ay] = snap(p);
     else if (live.kind === 'line' || live.kind === 'tri') [live.x2, live.y2] = snap(p);
@@ -470,7 +478,9 @@ export function mount(box, b, { save }) {
     else { const evs = e.getCoalescedEvents?.() || []; for (const ev of evs.length ? evs : [e]) live.pts.push(...at(ev)); }
     redraw();
   });
-  const end = () => {
+  const end = e => {
+    if (by?.id !== e.pointerId) return;
+    by = null;
     if (arm && arm.drawing) {
       arm.drawing = false;
       if (Math.hypot(arm.ax - arm.x, arm.ay - arm.y) < 0.02) arm = null;

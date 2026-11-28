@@ -1,10 +1,11 @@
 // iPad setup: a short questionnaire, then a personal list of settings with step-by-step guidance.
 
 import { state, save } from '../../core/state.js';
-import { speakQueue } from '../../core/speech.js';
+import { speakQueue, voiceQuality, onVoices } from '../../core/speech.js';
 import { ICON, sayLine, callMe } from '../../core/ui.js';
 import { setTips } from '../../core/owl.js';
 import { QUESTIONS, SETTINGS, SEARCH, GROUPS } from './data.js';
+import { shots } from './shots.js';
 
 const S = () => state.setup;
 export const visibleQs = () => QUESTIONS.filter(q => !q.when || q.when(S().answers));
@@ -102,7 +103,46 @@ export function question(main, { go }) {
   }
 }
 
+// ---------- what the iPad itself shows ----------
+// A few settings can be seen from here: the quality of the voices, and the system's text size.
+// Each answers { on, chip, line } or nothing when it can't tell; one seen on counts as done.
+const textSize = () => {
+  const s = document.createElement('span');
+  s.style.font = '-apple-system-body';  // Safari sizes this by the iPad's own text size (17px at the default)
+  if (!s.style.font) return 0;
+  document.body.append(s);
+  const px = parseFloat(getComputedStyle(s).fontSize);
+  s.remove();
+  return px;
+};
+const VOICE = {
+  good: () => ({ on: true, chip: 'נמצא באייפד', line: 'מצאתי באייפד קול משופר. האפליקציה תשתמש בו להקראה.' }),
+  basic: () => ({ on: false, chip: 'רק קול בסיסי', line: 'מצאתי באייפד רק את הקול הבסיסי. אחרי שתורידי קול משופר, חזרי לכאן, והסימון יתעדכן לבד.' }),
+  none: lang => ({ on: false, chip: 'אין עדיין קול', line: `לא מצאתי באייפד קול ב${lang}. אחרי ההורדה, חזרי לכאן, והסימון יתעדכן לבד.` }),
+};
+const DETECT = {
+  'voice-he': () => VOICE[voiceQuality('he')]?.('עברית'),
+  'voice-en': () => VOICE[voiceQuality('en')]?.('אנגלית'),
+  'text-size': () => textSize() > 17 ? { on: false, hint: true, chip: 'נראה מוגדל', line: 'נראה שהטקסט באייפד כבר מוגדל. את "טקסט מודגש" אי אפשר לבדוק מכאן, אז כדאי לבדוק אותו בהגדרות.' } : null,
+};
+const seenOf = id => DETECT[id]?.() || null;
+
+// coming back from the Settings app (or the voices finishing to load) checks again
+let recheck = null;
+onVoices(() => recheck?.());
+document.addEventListener('visibilitychange', () => { if (!document.hidden) recheck?.(); });
+
 export function results(main, { go }) {
+  // drawn again over itself (a check after coming back): what was open stays open, and isn't read out again
+  const opened = main.querySelector('details.rec') ? [...main.querySelectorAll('details.rec[open]')].map(d => d.dataset.id) : null;
+  const quietUntil = opened ? Date.now() + 500 : 0;
+  const seen = {};
+  for (const r of recommended()) {
+    const x = seenOf(r.id);
+    if (!x) continue;
+    seen[r.id] = x;
+    if (x.on && !S().done[r.id]) { S().done[r.id] = true; S().doneAt[r.id] = Date.now(); save(); }
+  }
   const recs = recommended();
   const doneCount = recs.filter(r => S().done[r.id]).length;
   const firstOpen = recs.find(r => r.p === 'must' && !S().done[r.id]);
@@ -124,11 +164,12 @@ export function results(main, { go }) {
       return `<section class="group ${g.key}">
         <div class="group-head"><h2>${g.title}</h2><span class="tag">${g.tag}</span></div>
         ${list.map(r => `
-          <details class="rec ${S().done[r.id] ? 'is-done' : ''}" data-id="${r.id}" ${firstOpen && firstOpen.id === r.id ? 'open' : ''}>
-            <summary><span class="state">${ICON.check}</span><span class="title">${r.title}</span>${ICON.chev}</summary>
+          <details class="rec ${S().done[r.id] ? 'is-done' : ''}" data-id="${r.id}" ${(opened ? opened.includes(r.id) : firstOpen && firstOpen.id === r.id) ? 'open' : ''}>
+            <summary><span class="state">${ICON.check}</span><span class="title">${r.title}</span>${seen[r.id] ? `<span class="seen ${seen[r.id].on ? 'on' : seen[r.id].hint ? 'hint' : 'off'}">${seen[r.id].chip}</span>` : ''}${ICON.chev}</summary>
             <div class="rec-body">
               ${sayLine(r.why, 'p', 'why')}
-              <ol class="howto">${r.steps.map((s, i) => `<li>${sayLine(s, 'span')}
+              ${seen[r.id] ? sayLine(seen[r.id].line, 'p', 'seen-line') : ''}
+              <ol class="howto">${r.steps.map((s, i) => `<li>${sayLine(s, 'span')}${shots(r.id, i)}
                 <button class="stuck ${S().stuck[r.id + ':' + i] ? 'marked' : ''}" data-stuck="${r.id}:${i}">לא מצאתי</button>
                 <div class="stuck-help" hidden></div></li>`).join('')}</ol>
               <div class="try"><div class="try-label">נסי עכשיו</div>${sayLine(r.try)}</div>
@@ -175,8 +216,9 @@ export function results(main, { go }) {
       if (next) { next.open = true; next.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     }
   });
+  recheck = () => { if (!main.isConnected || location.hash !== '#/setup/results') { recheck = null; return; } results(main, { go }); };
   main.querySelectorAll('details.rec').forEach(d => d.addEventListener('toggle', () => {
-    if (d.open && state.prefs.auto) {
+    if (d.open && state.prefs.auto && Date.now() > quietUntil) {
       const items = [...d.querySelectorAll('.rec-body .say')].map(el => ({ text: el.textContent.trim(), el }));
       speakQueue([{ text: d.querySelector('.title').textContent, el: null }, ...items]);
     }

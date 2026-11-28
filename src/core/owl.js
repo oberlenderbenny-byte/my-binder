@@ -27,7 +27,10 @@ export function refresh() {
   if (!box) return;
   const list = tips();
   box.innerHTML = list.map(x => sayLine(x.text)).join('');
-  document.getElementById('owlDot').hidden = !list.some(x => x.important);
+  // something worth reading: a soft ring in the bulb's colour around the owl, not an alarm
+  const btn = document.getElementById('owlBtn'), news = list.some(x => x.important);
+  btn?.classList.toggle('has-news', news);
+  btn?.setAttribute('aria-label', news ? 'טיפים מהינשוף, יש משהו חדש' : 'טיפים מהינשוף');
 }
 onVoices(refresh);
 

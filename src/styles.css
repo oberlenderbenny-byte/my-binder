@@ -89,7 +89,7 @@ button { font: inherit; color: inherit; }
 }
 .owl svg { width: 28px; height: 28px; }
 .owl[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
-.owl .dot { position: absolute; top: 3px; inset-inline-end: 3px; width: 11px; height: 11px; border-radius: 50%; background: var(--must); border: 2px solid var(--bg); }
+.owl.has-news { border: 3px solid #FBBF24; box-shadow: 0 0 0 5px rgba(251, 191, 36, .25); }
 .owl-panel {
   background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
   padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;
@@ -206,6 +206,11 @@ details.rec > summary::-webkit-details-marker { display: none; }
 .rec .state svg { width: 18px; height: 18px; display: none; }
 .rec.is-done .state svg { display: block; }
 .rec .title { flex: 1; min-width: 0; font-weight: 500; font-size: 21px; }
+.rec .seen { flex: none; font-size: 15px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.rec .seen.on { background: var(--ok-soft); color: var(--ok); }
+.rec .seen.off { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.rec .seen.hint { background: var(--accent-soft); color: var(--accent-soft-ink); }
+.rec-body .seen-line { margin: 0; padding: 10px 14px; border-radius: var(--r-md); background: var(--surface-high); font-size: 18px; }
 .rec .chev { flex: none; width: 22px; height: 22px; color: var(--muted); transition: transform .2s; }
 details.rec[open] .chev { transform: rotate(180deg); }
 .rec-body { padding: 0 20px 22px; display: flex; flex-direction: column; gap: 16px; }
@@ -1295,8 +1300,8 @@ a.btn { text-decoration: none; }
 .bar-start, .bar-end { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .bar-end { flex: none; }
 .bar .owl { width: 48px; height: 48px; }
-.owl .logo { width: 32px; height: 27px; }
-.owl-head .logo { width: 36px; height: 30px; }
+.owl .owl-tip { width: 34px; height: 31px; }
+.owl-head .owl-tip { width: 42px; height: 38px; }
 /* auto-read stands apart from the owl, and her profile sits on its own, past a divider */
 .bar-end .toggle { margin-inline: 10px 6px; }
 .bar-end .me-wrap { margin-inline-start: 8px; padding-inline-start: 18px; border-inline-start: 1px solid var(--line); }
@@ -1472,7 +1477,7 @@ body.focus .nb-row, body.focus .nb-sub { display: none !important; }
   border-radius: var(--r-lg); border-inline-start: 4px solid var(--c);
   background: color-mix(in srgb, var(--c) 16%, var(--surface));
 }
-.ts-owl svg { width: 26px; height: 26px; color: var(--accent); }
+.ts-owl svg { width: 30px; height: 27px; }
 .ts-text { flex: 1; min-width: 200px; margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 18px; }
 .ts-text span { font-size: 16px; color: var(--muted); }
 .ts-acts { display: flex; align-items: center; gap: 8px; }
@@ -1548,3 +1553,36 @@ body.focus .nb-row, body.focus .nb-sub { display: none !important; }
 
 /* redo is undo's arrow, mirrored */
 .tool.redo svg { transform: scaleX(-1); }
+
+/* drawn Settings screens under a setup step: light like the iPad, one marked row to find */
+.ios-strip { display: flex; align-items: center; gap: 10px; overflow-x: auto; padding: 4px 2px 8px; scroll-snap-type: x mandatory; }
+.ios-then { flex: none; font-size: 26px; color: var(--muted); }
+.ios-shot {
+  flex: none; width: 270px; margin: 0; scroll-snap-align: start; border-radius: 18px; overflow: hidden;
+  background: #F2F2F7; color: #000; border: 1px solid #D1D1D6; font-size: 17px;
+}
+.ios-top { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 14px; background: #F9F9FB; border-bottom: 1px solid #E5E5EA; }
+.ios-top b { flex: 1; font-size: 18px; text-align: center; }
+.ios-back { color: #007AFF; font-size: 16px; white-space: nowrap; }
+.ios-list { margin: 12px; border-radius: 12px; background: #FFF; overflow: visible; }
+.ios-row { position: relative; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px; border-bottom: 1px solid #ECECF0; }
+.ios-row:last-child { border-bottom: 0; }
+.ios-ico { flex: none; width: 26px; height: 26px; border-radius: 7px; background: #D8D8DE; }
+.ios-bar { flex: 1; max-width: 120px; height: 10px; border-radius: 5px; background: #E3E3E8; }
+.ios-row > span:not(.ios-bar):not(.ios-tap):not(.ios-slide) { flex: 1; }
+.ios-row.known { color: #8E8E93; }
+.ios-row.mark { z-index: 1; font-weight: 700; border-radius: 10px; outline: 4px solid #F59E0B; outline-offset: -2px; background: #FFF8E6; }
+.ios-row.link > span { color: #007AFF; }
+.ios-chev { font-style: normal; font-size: 24px; color: #C4C4C7; }
+.ios-tick { font-style: normal; font-size: 22px; color: #007AFF; }
+.ios-down { font-style: normal; width: 28px; height: 28px; border-radius: 50%; border: 2px solid #007AFF; color: #007AFF; display: grid; place-items: center; font-size: 17px; }
+.ios-sw { flex: none; width: 50px; height: 30px; border-radius: 15px; background: #34C759; position: relative; }
+.ios-sw::after { content: ''; position: absolute; top: 2px; left: 22px; width: 26px; height: 26px; border-radius: 50%; background: #FFF; box-shadow: 0 1px 3px rgba(0,0,0,.25); }
+.ios-row.slider { flex-wrap: wrap; padding: 8px 12px 10px; }
+.ios-slide { flex: 1 0 100%; position: relative; height: 24px; }
+.ios-slide i { position: absolute; top: 10px; left: 0; right: 0; height: 4px; border-radius: 2px; background: linear-gradient(90deg, #007AFF 60%, #D1D1D6 60%); }
+.ios-slide b { position: absolute; top: 0; left: calc(60% - 12px); width: 24px; height: 24px; border-radius: 50%; background: #FFF; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+.ios-tap {
+  position: absolute; top: -14px; left: 76px; padding: 2px 10px; border-radius: 999px;
+  background: #F59E0B; color: #1F1300; font-size: 14px; font-weight: 700; white-space: nowrap;
+}

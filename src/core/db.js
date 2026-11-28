@@ -10,6 +10,7 @@ let dbp = null;
 function open() {
   if (dbp) return dbp;
   dbp = new Promise((resolve, reject) => {
+    if (!window.indexedDB) throw new Error('no storage');
     const req = indexedDB.open(NAME, VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
@@ -17,9 +18,14 @@ function open() {
       db.createObjectStore('lessons', { keyPath: 'id' }).createIndex('subjectId', 'subjectId');
       db.createObjectStore('items', { keyPath: 'id' }).createIndex('lessonId', 'lessonId');
     };
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
-  });
+    req.onsuccess = () => {
+      // another tab opening a newer version: let it, and open again on the next read or write
+      req.result.onversionchange = () => { req.result.close(); dbp = null; };
+      resolve(req.result);
+    };
+    // no storage at all (blocked by the browser, a private window): the next try asks again
+    req.onerror = () => { dbp = null; reject(req.error || new Error('no storage')); };
+  }).catch(e => { dbp = null; throw e; });
   return dbp;
 }
 

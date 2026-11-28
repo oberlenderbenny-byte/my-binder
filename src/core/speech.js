@@ -26,6 +26,15 @@ export const onlyBasicHebrew = () => {
   const he = voices.filter(v => v.lang.toLowerCase().startsWith('he'));
   return he.length > 0 && he.every(v => /compact/i.test(v.voiceURI));
 };
+// how good the device's voice in a language is: 'good' (enhanced or premium), 'basic', 'none',
+// or 'unknown' where the voices haven't loaded or the browser doesn't name their quality
+export const voiceQuality = lang => {
+  if (!voicesLoaded()) return 'unknown';
+  const list = voices.filter(v => v.lang.toLowerCase().startsWith(lang));
+  if (!list.length) return 'none';
+  if (list.some(v => /premium|enhanced|משופר|מורחב/i.test(v.voiceURI + v.name))) return 'good';
+  return list.every(v => /compact/i.test(v.voiceURI)) ? 'basic' : 'unknown';
+};
 // English hints in parentheses help when looking at the screen, but sound wrong in a Hebrew voice
 const clean = t => t.replace(/\s*\([^)]*[A-Za-z][^)]*\)/g, '').replace(/←/g, ', ');
 

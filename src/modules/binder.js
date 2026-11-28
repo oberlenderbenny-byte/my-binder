@@ -708,18 +708,21 @@ function lessonSheet(el, go, s, l, page, lessons) {
   const persist = () => {
     if (gone) return;  // a late save (a recording that just ended) must not bring a deleted page back
     clearTimeout(t);
-    savedEl.textContent = 'שומרת…'; savedEl.classList.remove('bad');
+    if (!savedEl.classList.contains('bad')) savedEl.textContent = 'שומרת…';
     if (l.status === 'approved') { l.status = 'draft'; showStatus(); }
     t = setTimeout(write, 600);
   };
   const offLeave = db.onLeave(() => { if (t) { clearTimeout(t); return write(); } });
-  // the page and its lesson are written together; she sees whether it worked
+  // the page and its lesson are written together; she sees whether it worked. Writes go out in order,
+  // and "נשמר" shows only once the newest one is in: not while a later change still waits or is writing
+  let last = 0;
   const write = async () => {
     t = null;
+    const my = ++last;
     page.updatedAt = Date.now();
     try {
       await db.replaceSome({ items: [page], lessons: [l] });
-      if (savedEl.isConnected) savedEl.textContent = 'נשמר';
+      if (my === last && !t && savedEl.isConnected) { savedEl.textContent = 'נשמר'; savedEl.classList.remove('bad'); }
       window.dispatchEvent(new Event('save-ok'));
     } catch (e) {
       if (savedEl.isConnected) { savedEl.textContent = 'בעיה בשמירה'; savedEl.classList.add('bad'); }

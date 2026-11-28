@@ -18,23 +18,46 @@ async function pack() {
 }
 const counts = d => `${d.subjects.length} מחברות · ${d.lessons.length} שיעורים`;
 
-// the whole file is checked before anything here is touched: every row must have its id. Lessons
-// whose notebook is gone, and pages whose lesson is gone (left by an interrupted delete), are dropped.
+// the whole file is checked before anything here is touched. A file from a newer Owlik, a row
+// without its id or with the wrong shape, or settings that aren't settings stop the restore with a
+// reason; nothing is replaced. Lessons or pages whose notebook or lesson is missing are kept as they
+// are (nothing in the file is thrown away) and counted, so the summary can say so.
+const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
+const str = v => typeof v === 'string' && v.length > 0;
+const SHAPE = {
+  subjects: r => typeof r.name === 'string',
+  lessons: r => str(r.subjectId),
+  items: r => str(r.type) && (str(r.lessonId) || str(r.subjectId)),
+};
+class Bad extends Error {}
 function check(d) {
-  if (!d || d.app !== APP || !STORES.every(s => Array.isArray(d[s]))) throw new Error('not ours');
-  const ok = r => r && typeof r === 'object' && typeof r.id === 'string' && r.id;
-  if (!STORES.every(s => d[s].every(ok))) throw new Error('broken');
-  const subjects = new Set(d.subjects.map(x => x.id));
-  d.lessons = d.lessons.filter(l => subjects.has(l.subjectId));
-  const lessons = new Set(d.lessons.map(x => x.id));
-  d.items = d.items.filter(it => lessons.has(it.lessonId) || subjects.has(it.subjectId));
+  if (!isObj(d) || d.app !== APP) throw new Error('not ours');
+  if (typeof d.version !== 'number' || d.version > 1) throw new Bad('newer');
+  if (!STORES.every(s => Array.isArray(d[s]))) throw new Bad('broken');
+  if (d.state !== undefined && !isObj(d.state)) throw new Bad('broken');
+  for (const k of ['prefs', 'profile', 'setup', 'timetable']) if (d.state?.[k] !== undefined && !isObj(d.state[k])) throw new Bad('broken');
+  for (const s of STORES) {
+    const ids = new Set();
+    for (const r of d[s]) {
+      if (!isObj(r) || !str(r.id) || !SHAPE[s](r) || ids.has(r.id)) throw new Bad('broken');
+      ids.add(r.id);
+    }
+  }
+  const subjects = new Set(d.subjects.map(x => x.id)), lessons = new Set(d.lessons.map(x => x.id));
+  d.loose = d.lessons.filter(l => !subjects.has(l.subjectId)).length
+    + d.items.filter(it => !lessons.has(it.lessonId) && !subjects.has(it.subjectId)).length;
   return d;
 }
 
+// settings from the file are taken key by key, only where they have the kind of value this version
+// expects; anything missing (an older file) keeps today's default
+const same = (a, b) => a === null || b === null || typeof a === typeof b && Array.isArray(a) === Array.isArray(b);
+const take = (into, from) => { if (isObj(from)) for (const k of Object.keys(into)) if (k in from && same(into[k], from[k])) into[k] = from[k]; };
+
 async function restore(d) {
   await db.replaceAll(Object.fromEntries(STORES.map(s => [s, d[s]])));
-  for (const k of ['prefs', 'profile', 'setup', 'timetable']) if (d.state && d.state[k]) Object.assign(state[k], d.state[k]);
-  save();
+  for (const k of ['prefs', 'profile', 'setup', 'timetable']) take(state[k], d.state?.[k]);
+  return save();
 }
 
 export async function render(main, { go }) {
@@ -44,7 +67,7 @@ export async function render(main, { go }) {
   try {
     const est = await navigator.storage?.estimate?.(), kept = await navigator.storage?.persisted?.();
     if (est?.quota) room = `הקלסר תופס ${mb(est.usage || 0)} באייפד${est.usage / est.quota > 0.8 ? ' — כמעט אין מקום פנוי, כדאי לגבות ולפנות מקום' : ''}.`
-      + (kept === false ? ' כדי שהדפדפן לא ימחק אותו, כדאי לפתוח את Owlik מהאייקון במסך הבית.' : '');
+      + (kept === false ? ' הדפדפן עוד לא הסכים לשמור אותו לצמיתות. פתיחה מהאייקון במסך הבית מקטינה את הסיכון שימחק, וגיבוי קבוע שומר עליו בכל מקרה.' : '');
   } catch (e) {}
   main.innerHTML = frame('backup', `
     ${head('גיבוי והעברה לאייפד אחר', 'כל המחברות, הדפים, התמונות וההגדרות נשמרים בקובץ אחד. שומרים אותו בקבצים או ב-iCloud, או שולחים ב-AirDrop.')}
@@ -121,15 +144,24 @@ export async function render(main, { go }) {
     input.value = '';
     if (!f) return;
     try { incoming = check(JSON.parse(await f.text())); }
-    catch (e) { msg.textContent = e.message === 'broken' ? 'קובץ הגיבוי פגום, ולכן לא שחזרתי ממנו. הקלסר נשאר כמו שהיה.' : 'זה לא קובץ גיבוי של הקלסר.'; card.hidden = true; return; }
+    catch (e) {
+      msg.textContent = e.message === 'newer' ? 'הגיבוי נשמר בגרסה חדשה יותר של Owlik. כדאי לעדכן את האפליקציה ולנסות שוב. הקלסר נשאר כמו שהיה.'
+        : e instanceof Bad || e instanceof SyntaxError ? 'קובץ הגיבוי פגום או לא שלם, ולכן לא שחזרתי ממנו. הקלסר נשאר כמו שהיה.'
+        : 'זה לא קובץ גיבוי של הקלסר.';
+      incoming = null; card.hidden = true; return;
+    }
     msg.textContent = '';
     main.querySelector('#restoreWhat').textContent =
-      `בקובץ מ-${fmt(incoming.savedAt)}: ${counts(incoming)}. מה שיש כאן עכשיו (${counts(now)}) יוחלף בו.`;
+      `בקובץ ${incoming.savedAt ? `מ-${fmt(incoming.savedAt)}` : 'הזה'}: ${counts(incoming)}. מה שיש כאן עכשיו (${counts(now)}) יוחלף בו.`
+      + (incoming.loose ? ` בקובץ יש גם ${incoming.loose} שיעורים או דפים שלא שייכים לאף מחברת. הם יישמרו, אבל לא יופיעו בקלסר.` : '');
     card.hidden = false;
   };
   twoTap(main.querySelector('#doRestore'), 'בטוח? לחיצה נוספת מחליפה', async () => {
-    try { await restore(incoming); }
+    let settingsOk;
+    try { settingsOk = await restore(incoming); }
     catch (e) { msg.textContent = 'השחזור לא הצליח, ולא השתנה כלום בקלסר. אולי אין מספיק מקום באייפד.'; card.hidden = true; return; }
+    // the notebooks are back; only the settings couldn't be written, and the save notice already says so
+    if (!settingsOk) { msg.textContent = 'המחברות שוחזרו, אבל ההגדרות לא נשמרו. ייתכן שהאחסון מלא.'; card.hidden = true; return; }
     location.hash = '#/';
     location.reload();
   });

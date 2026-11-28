@@ -107,7 +107,7 @@ export function mount(el, s, lessons, { lang = 'he', onChange = () => {} } = {})
     } catch (e) {
       if (review !== at) return;
       review.lines = [];
-      review.note = navigator.onLine ? 'קריאת הדף לא הצליחה. אפשר לצלם שוב.' : 'בפעם הראשונה צריך אינטרנט כדי להוריד את קורא הטקסט.';
+      review.note = navigator.onLine ? 'קריאת הדף לא הצליחה. אפשר לצלם שוב.' : 'אין חיבור לאינטרנט. קורא הטקסט צריך אינטרנט עד שהוא נשמר באייפד. נסי שוב כשיש חיבור.';
     }
     draw();
   };
