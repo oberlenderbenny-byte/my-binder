@@ -461,6 +461,12 @@ body.focus .sheet-head { position: sticky; top: 0; z-index: 2; background: var(-
 .badge.warn { background: var(--warn); color: var(--warn-ink); }
 .badge.ok { background: var(--ok); color: var(--ok-ink); }
 .badge.soon { background: var(--surface-top); color: var(--muted); font-weight: 500; }
+.badge.ai { padding-inline-start: 6px; gap: 6px; }
+.badge.ai .owl-ai { width: 20px; height: 20px; }
+.owl-ai .glint { fill: var(--bg); }
+.pop-menu > button.menu-ai { cursor: default; color: var(--soft); }
+.pop-menu > button.menu-ai:hover { background: transparent; }
+.pop-menu > button.menu-ai > .owl-ai { width: 26px; height: 26px; }
 /* the lessons sit beside the page (to its right); a narrow screen puts them in a row above it */
 @media (min-width: 1000px) {
   .lessons-layout { grid-template-columns: 270px minmax(0, 1fr); }
@@ -577,6 +583,8 @@ body.focus .sheet-head { position: sticky; top: 0; z-index: 2; background: var(-
   letter-spacing: var(--ls, 0); word-spacing: var(--ws, 0);
 }
 .sheet-text:focus { outline: none; }
+/* on squared paper the spacing chooses how many squares a line of text takes */
+.draw-wrap.paper-grid .sheet-text { line-height: calc(var(--u) * 2.25 * var(--rows, 2)); }
 .draw-wrap:focus-within { border-color: var(--line-strong); }
 .ink { width: 32px; height: 32px; border-radius: 999px; background: var(--ink); border: 2px solid var(--surface-low); box-shadow: 0 0 0 1px var(--line-strong); cursor: pointer; }
 .ink[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--accent); }
@@ -670,7 +678,8 @@ body.focus .sheet-head { position: sticky; top: 0; z-index: 2; background: var(-
   background-image:
     linear-gradient(to right, var(--rule-soft) 1px, transparent 1px),
     linear-gradient(to bottom, var(--rule-soft) 1px, transparent 1px);
-  background-size: 0.85em 0.85em; background-position: 0 4px;
+  /* two squares to a line of text, so the spacing makes the squares bigger or smaller with it */
+  background-size: calc(var(--lh, 1.7) * .5em) calc(var(--lh, 1.7) * .5em); background-position: 0 4px;
 }
 .draw-wrap[data-active="eraser"] canvas { cursor: cell; }
 
@@ -924,7 +933,9 @@ body.focus .sheet-head { position: static; }
   .page-tools .tool[data-ruler], .page-tools .tool[data-width], .page-tools .tool[data-dict] { flex-wrap: nowrap; max-width: none; column-gap: 4px; }
   .page-tools .tool[data-ruler] svg:first-child, .page-tools .tool[data-dict] svg:first-child { flex-basis: auto; }
   .page-tools .tool[data-width] svg:first-child { display: none; }
-  .page-tools .tool[data-width] { font-family: var(--mono); background: var(--surface); }
+  /* one width for every label ("0.5 מ״מ", "גדול מאוד"), so changing the size never moves the other tools */
+  .page-tools .tool[data-width] { font-family: var(--mono); background: var(--surface); width: 118px; justify-content: space-between; }
+  .page-tools .tool[data-width] .wname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .page-tools .ink { width: 26px; height: 26px; }
   .page-tools .undo { border-inline-start: 1px solid var(--line); border-radius: 0; }
   .page-tools .redo { border-radius: 0 var(--r-md) var(--r-md) 0; }

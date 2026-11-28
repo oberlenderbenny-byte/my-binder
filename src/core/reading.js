@@ -7,9 +7,10 @@ import { state } from './state.js';
 
 export const SIZES = [0.9, 1, 1.15, 1.3, 1.45];
 export const SPACES = {
-  tight: { name: 'צפוף', ls: '0', ws: '0', lh: 1.5 },
-  normal: { name: 'רגיל', ls: '0', ws: '0', lh: 1.7 },
-  wide: { name: 'מרווח', ls: '.06em', ws: '.22em', lh: 2 },
+// rows: how many squares one line of text takes on squared paper (lined paper keeps its own lines)
+  tight: { name: 'צפוף', ls: '0', ws: '0', lh: 1.5, rows: 1.5 },
+  normal: { name: 'רגיל', ls: '0', ws: '0', lh: 1.7, rows: 2 },
+  wide: { name: 'מרווח', ls: '.06em', ws: '.22em', lh: 2, rows: 3 },
 };
 // the dark page of the app, or a soft light paper; on light paper the pens write in their dark twins
 export const TINTS = {
@@ -31,6 +32,7 @@ export function apply(el, r) {
   el.style.setProperty('--ls', sp.ls);
   el.style.setProperty('--ws', sp.ws);
   el.style.setProperty('--lh', sp.lh);
+  el.style.setProperty('--rows', sp.rows);
   if (isLight(r)) { el.dataset.paperTint = r.tint; el.style.setProperty('--paper', TINTS[r.tint].bg); }
   else { delete el.dataset.paperTint; el.style.removeProperty('--paper'); }
 }

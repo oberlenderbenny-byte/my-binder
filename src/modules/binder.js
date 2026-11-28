@@ -646,6 +646,9 @@ function lessonSheet(el, go, s, l, page, lessons) {
               ${(s.syllabus || []).length || l.unit ? `<label class="menu-field"><span class="muted-sm">נושא בסילבוס</span>
                 <select class="title-input" id="lessonUnit"><option value="">בלי נושא</option>${[...new Set([...(s.syllabus || []).map(t => t.name), ...lessons.map(x => x.unit).filter(Boolean)])].map(u => `<option ${u === l.unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label>` : ''}
               <div class="menu-sep"></div>
+              <button role="menuitem" class="menu-ai" disabled>${ICON.owlAi}<span class="grow">סידור הדף</span>${soon}</button>
+              <button role="menuitem" class="menu-ai" disabled>${ICON.owlAi}<span class="grow">סיכום השיעור</span>${soon}</button>
+              <div class="menu-sep"></div>
               <button id="delLesson" class="menu-danger">מחיקת הדף</button>
             </div>
           </div>

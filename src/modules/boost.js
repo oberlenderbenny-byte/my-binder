@@ -4,13 +4,13 @@
 // her, and new exercises on the topic, need a language model (core/ai.js) and wait for one.
 
 import * as db from '../core/db.js';
-import { ICON, esc } from '../core/ui.js';
+import { ICON, esc, aiSoon } from '../core/ui.js';
 import { speakQueue } from '../core/speech.js';
 import { setTips } from '../core/owl.js';
 import * as reading from '../core/reading.js';
 import { wiki, openFor } from './sources.js';
 
-const soon = '<span class="badge soon">בקרוב</span>';
+const soon = aiSoon();
 const ROUND = 3;
 const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const steps = text => text.split(/(?<=[.!?])\s+/).map(x => x.trim()).filter(Boolean).slice(0, 3);

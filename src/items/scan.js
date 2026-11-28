@@ -6,7 +6,7 @@
 // Positions are fractions of the page's width, so everything stays in place at any size.
 
 import { esc } from '../core/ui.js';
-import { onPen, penTool, penStroke, remember, eraserCursor, penSeen } from './draw.js';
+import { onPen, penTool, penStroke, remember, toolCursor, penSeen } from './draw.js';
 import { readText } from '../core/ocr.js';
 
 const MAX = 1800;            // longest side kept, in pixels: sharp enough to read, small enough to store
@@ -97,7 +97,7 @@ export function mount(box, b, { save, name, lang = 'he', onRead = null }) {
   const erasing = () => mode === 'pen' && penTool() === 'eraser';
   const setMode = m => {
     mode = m; stage.dataset.mode = m; hint.textContent = HINTS[erasing() ? 'erase' : m];
-    cv.style.cursor = erasing() ? eraserCursor(w || stage.clientWidth) : '';
+    cv.style.cursor = mode === 'pen' ? toolCursor(w || stage.clientWidth) : '';
     box.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x.dataset.mode === m));
   };
   // picking a tool in the toolbar picks the matching way of writing on the scan

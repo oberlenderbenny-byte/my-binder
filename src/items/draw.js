@@ -39,7 +39,7 @@ const RULERS = {
   rtri: ['משולש ישר זווית', '<path d="M12 6v28h40z"/><path d="M12 26h8v8" opacity=".7"/>'],
 };
 const SETS = {
-  grid: { write: ['type', 'eraser', 'pencil'], rulers: ['ruler', 'protractor', 'tri', 'rtri'], extra: ['compass', 'axes'], calc: true },
+  grid: { write: ['type', 'eraser', 'marker', 'pencil'], rulers: ['ruler', 'protractor', 'tri', 'rtri'], extra: ['compass', 'axes'], calc: true },
   lines: { write: ['type', 'eraser', 'marker', 'pencil'], rulers: ['ruler'], extra: [], calc: false },
 };
 // a pencil comes in lead sizes, as mechanical pencils do: 0.3, 0.5, 0.7 and 0.9 mm on an A4-wide page,
@@ -97,6 +97,13 @@ export function eraserCursor(pagePx) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${d + 4}" height="${d + 4}"><circle cx="${r + 2}" cy="${r + 2}" r="${r}" fill="rgba(255,255,255,.25)" stroke="#111827" stroke-width="2"/><circle cx="${r + 2}" cy="${r + 2}" r="${Math.max(1, r - 2)}" fill="none" stroke="#fff" stroke-width="1.5"/></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${r + 2} ${r + 2}, cell`;
 }
+// with the marker the pointer is a highlighter, its chisel tip in the colour it marks with, at the tip
+export function markerCursor() {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32"><g transform="rotate(45 16 16)" stroke="#111827" stroke-width="1.5" stroke-linejoin="round"><rect x="11" y="1" width="10" height="17" rx="2.5" fill="#F1F5F9"/><rect x="11" y="17" width="10" height="5" fill="${pen.c}"/><path d="M12.5 22h7l-1.5 7h-4z" fill="${pen.c}"/></g></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 7 25, crosshair`;
+}
+// the pointer for the tool in hand, on a page this many pixels wide
+export const toolCursor = (pagePx, tool = pen.tool) => tool === 'eraser' ? eraserCursor(pagePx) : tool === 'marker' ? markerCursor() : '';
 export const remember = (undo, redo, b) => record({ undo, redo, b });
 // what a freehand stroke on white paper looks like with the pen as it is now
 export const penStroke = () => {
@@ -408,7 +415,7 @@ export function mount(box, b, { save }) {
   };
 
   const hint = box.querySelector('.draw-hint');
-  const mark = () => { wrap.dataset.active = pen.tool; cv.style.cursor = pen.tool === 'eraser' ? eraserCursor(w) : ''; if (hint) hint.textContent = HINTS[pen.tool]; if (pen.tool !== 'protractor' && arm) { arm = null; redraw(); } };
+  const mark = () => { wrap.dataset.active = pen.tool; cv.style.cursor = toolCursor(w); if (hint) hint.textContent = HINTS[pen.tool]; if (pen.tool !== 'protractor' && arm) { arm = null; redraw(); } };
   sheets.add(mark);
   // a new stroke, maybe in place of an old one (a page has one set of axes)
   const commit = (st, old) => {

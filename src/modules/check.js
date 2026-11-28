@@ -4,13 +4,13 @@
 // open sources on the topic. She can fix her answer here, and say how sure she is of it.
 
 import * as db from '../core/db.js';
-import { ICON, esc, record, listen } from '../core/ui.js';
+import { ICON, esc, record, listen, aiSoon } from '../core/ui.js';
 import { speakQueue } from '../core/speech.js';
 import { setTips } from '../core/owl.js';
 import * as ai from '../core/ai.js';
 import { openBoost, topicOfLesson } from './sources.js';
 
-const soon = '<span class="badge soon">בקרוב</span>';
+const soon = aiSoon();
 // vowelled and plain spellings meet: points out, and the doubled ו and י of plain spelling made single
 const plain = t => (t || '').replace(/[\u0591-\u05C7]/g, '').replace(/וו/g, 'ו').replace(/יי/g, 'י').toLowerCase();
 const STOP = new Set('של את על עם זה זו זאת היא הוא הם הן מה מי איך כמה למה אם או גם כי לא כל יש אין אחד אחת שני שתי בין אשר כאשר מול ליד חשבי חשב מצאי מצא כתבי כתוב הסבירי הסבר נתון נתונה נתונים the and of to in is a an what how'.split(' '));
