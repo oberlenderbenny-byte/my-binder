@@ -1,14 +1,14 @@
 // Offline support: serve the app from cache, refresh it in the background.
 // Bump VERSION when files are added or renamed.
 
-const VERSION = 'lomda-v23';
+const VERSION = 'lomda-v25';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png',
   'src/styles.css', 'src/app.js',
   'src/core/state.js', 'src/core/db.js', 'src/core/speech.js', 'src/core/ui.js', 'src/core/owl.js',
   'src/items/registry.js', 'src/items/notebook.js', 'src/items/scan.js', 'src/items/draw.js', 'src/core/calc.js', 'src/core/dict.js', 'src/core/ocr.js', 'src/core/reading.js',
   'src/modules/binder.js', 'src/modules/exam.js',
-  'src/modules/profile.js', 'src/modules/parent.js', 'src/modules/backup.js', 'src/modules/sheets.js', 'src/modules/login.js',
+  'src/modules/profile.js', 'src/modules/parent.js', 'src/modules/backup.js', 'src/modules/sheets.js', 'src/modules/login.js', 'src/modules/sources.js', 'src/modules/check.js', 'src/modules/examgen.js', 'src/core/ai.js',
   'src/modules/setup/data.js', 'src/modules/setup/setup.js',
 ];
 

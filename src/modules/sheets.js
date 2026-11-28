@@ -4,7 +4,7 @@
 //   sheet: { id, type: 'sheet', kind: 'homework' | 'exam', subjectId, fromLesson?, title, image?,
 //            questions: [{ id, q, a }], status: 'open' | 'saved', at, createdAt, updatedAt }
 // It lives in the items store without a lessonId, so deleting the lesson it came from keeps it.
-// Checking answers, hints and sample exams need a language model, and wait for one.
+// Checking an answer opens check.js; a sample exam is built in examgen.js.
 
 import * as db from '../core/db.js';
 import { ICON, esc, sayLine, record, listen } from '../core/ui.js';
@@ -12,6 +12,7 @@ import { speakQueue } from '../core/speech.js';
 import { setTips } from '../core/owl.js';
 import { importImage } from '../items/scan.js';
 import { readText } from '../core/ocr.js';
+import { openFor, topicOfLesson } from './sources.js';
 
 const KIND = {
   homework: { one: 'תרגיל בית', tab: 'practice' },
@@ -100,7 +101,7 @@ export async function view(desk, go, s, id, { subjIco, lang }) {
         <span class="q-chip ${i === sh.at ? 'on' : ''}">שאלה ${i + 1} מתוך ${sh.questions.length}</span>
         <textarea class="q-text" id="q-${q.id}" rows="1" placeholder="כתבי כאן את השאלה" aria-label="שאלה ${i + 1}">${esc(q.q)}</textarea>
         <button class="act" data-say-q="${q.id}">${ICON.speaker}<span>${one ? 'הקראת השאלה' : 'הקראה'}</span></button>
-        ${one ? `<button class="act" disabled>${ICON.sparkle}<span>רמז קצר</span>${soon}</button>` : `<button class="icon-btn" data-del-q="${q.id}" aria-label="מחיקת השאלה" ${sh.questions.length < 2 ? 'disabled' : ''}>×</button>`}
+        ${one ? (sh.helps === false ? '' : `<button class="act" data-check="${q.id}">${ICON.sparkle}<span>רמז קצר</span></button>`) : `<button class="icon-btn" data-del-q="${q.id}" aria-label="מחיקת השאלה" ${sh.questions.length < 2 ? 'disabled' : ''}>×</button>`}
       </header>
       <div class="answer">
         <label class="answer-label" for="a-${q.id}">${one ? 'התשובה ודרך הפתרון שלך' : 'התשובה שלך'}</label>
@@ -139,10 +140,10 @@ export async function view(desk, go, s, id, { subjIco, lang }) {
         ${one
           ? `<button class="btn soft" id="prev" ${sh.at === 0 ? 'disabled' : ''}>שאלה קודמת</button>
              <div class="group">
-               <button class="btn soft" disabled>בדיקת תשובה ${soon}</button>
+               ${sh.helps === false ? '' : `<button class="btn soft" data-check="${sh.questions[sh.at].id}">${ICON.checkCircle}<span>בדיקת תשובה ורמז</span></button>`}
                <button class="btn primary" id="next">${sh.at === sh.questions.length - 1 ? 'סיום ושמירה' : 'לשאלה הבאה'}</button>
              </div>`
-          : `<button class="btn soft" disabled>${ICON.books}<span>תגבור ממקורות פתוחים</span>${soon}</button>
+          : `<button class="btn soft" id="boostSheet">${ICON.books}<span>תגבור ממקורות פתוחים</span></button>
              <div class="group">
                <button class="btn ghost" id="delSheet">מחיקת הדף</button>
                <button class="btn primary" id="saveSheet">${ICON.checkCircle}<span>${sh.status === 'saved' ? 'נשמר במחברת' : 'שמירה במחברת'}</span></button>
@@ -169,6 +170,10 @@ export async function view(desk, go, s, id, { subjIco, lang }) {
       speakQueue([{ text: q.q.trim() || 'השאלה עדיין ריקה.', el: $('#q-' + q.id) }]);
     });
     desk.querySelectorAll('[data-rec]').forEach(b => b.onclick = () => record(b.dataset.rec));
+    desk.querySelectorAll('[data-check]').forEach(b => b.onclick = async () => {
+      clearTimeout(t); t = null; sh.updatedAt = Date.now(); await db.put('items', sh);
+      go(`check/${sh.id}/${b.dataset.check}`);
+    });
     desk.querySelectorAll('[data-hear]').forEach(b => b.onclick = () => listen(b.dataset.hear));
     desk.querySelectorAll('[data-pen]').forEach(b => b.onclick = () => {
       const ta = $('#' + b.dataset.pen);
@@ -205,6 +210,7 @@ export async function view(desk, go, s, id, { subjIco, lang }) {
       $('#saveSheet').innerHTML = `${ICON.checkCircle}<span>נשמר במחברת</span>`;
       speakQueue([{ text: 'התרגיל נשמר במחברת.', el: null }]);
     };
+    if ($('#boostSheet')) $('#boostSheet').onclick = () => openFor(s, from ? topicOfLesson(s, from) : (sh.title.split('–').pop().trim() || s.name), go);
     if ($('#delSheet')) {
       let armed = false;
       $('#delSheet').onclick = async e => {
@@ -221,7 +227,7 @@ export async function view(desk, go, s, id, { subjIco, lang }) {
 // the header's buttons belong to the tab: a new sheet, or a photo of one
 export const headButtons = kind => kind === 'exam'
   ? `<label class="btn soft" id="photoSheet">${ICON.camera}<span>צילום דף תרגול</span><input type="file" accept="image/*" hidden></label>
-     <button class="btn primary" disabled>${ICON.quiz}<span>הפקת מבחן לדוגמה</span>${soon}</button>`
+     <button class="btn primary" id="sampleExam">${ICON.quiz}<span>הפקת מבחן לדוגמה</span></button>`
   : `<label class="btn soft" id="photoSheet">${ICON.camera}<span>צילום דף עבודה</span><input type="file" accept="image/*" hidden></label>
      <button class="btn primary" id="newSheet">${ICON.noteAdd}<span>תרגיל בית חדש</span></button>`;
 
@@ -240,14 +246,16 @@ export async function tab(body, desk, go, s, kind, { lessons, items, lang }) {
           <p>${approved ? `${approved} שיעורים מאושרים במחברת` : 'עוד אין שיעורים מאושרים'}</p></article>
         <article class="src-card"><div class="row-head"><b>דפים מצולמים וסיכומים</b><span class="num">${scans + exams.filter(e => e.image).length} קבצים</span></div>
           <p>דפים סרוקים מהשיעורים ודפי תרגול שצולמו</p></article>
-        <article class="src-card"><div class="row-head"><b>תגבור ממקורות פתוחים</b>${soon}</div>
-          <p>הסברים ותרגילים ממקורות פתוחים ואמינים</p></article>
+        <button class="src-card src-link" data-go="subject/${s.id}/sources"><div class="row-head"><b>תגבור ממקורות פתוחים</b><span class="res-ico">${ICON.books}</span></div>
+          <p>הסברים קצרים, סרטונים עם כתוביות ותרגול נוסף</p></button>
       </div>` : ''}
     <p class="saved" id="tabMsg" aria-live="polite"></p>
     ${list || `<section class="soon-card">${sayLine(kind === 'exam'
       ? 'עוד אין דפי תרגול. לוחצים על "צילום דף תרגול" ומצלמים דף מהמורה.'
       : 'עוד אין תרגילי בית. מצלמים את דף העבודה, או לוחצים על "תרגיל בית חדש" ומקלידים את השאלות.', 'p', 'why')}</section>`}`;
   body.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => go('sheet/' + b.dataset.sheet));
+  const se = desk.querySelector('#sampleExam');
+  if (se) se.onclick = () => go('exam-sample/' + s.id);
   const msg = text => { body.querySelector('#tabMsg').textContent = text; };
   const nb = desk.querySelector('#newSheet');
   if (nb) nb.onclick = async () => go('sheet/' + (await create(s, kind)).id);

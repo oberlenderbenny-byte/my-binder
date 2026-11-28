@@ -10,6 +10,9 @@ import { speakQueue } from '../core/speech.js';
 import * as notebook from '../items/notebook.js';
 import * as reading from '../core/reading.js';
 import * as sheets from './sheets.js';
+import * as sources from './sources.js';
+import * as checking from './check.js';
+import * as examgen from './examgen.js';
 import { setDictContext } from '../core/dict.js';
 
 // maths-like subjects write on squared paper; the rest on lined paper
@@ -54,6 +57,13 @@ export async function sheet(main, id, { go }) {
   if (!it) return go('');
   return open(main, go, { subjectId: it.subjectId, sheetId: id });
 }
+// checking one answer, and building a sample exam, open beside the notebooks too
+export async function check(main, id, q, { go }) {
+  const it = await db.get('items', id);
+  if (!it) return go('');
+  return open(main, go, { subjectId: it.subjectId, sheetId: id, checkQ: q });
+}
+export const sampleExam = (main, id, { go }) => open(main, go, { subjectId: id, building: true });
 // old links to a single page open its lesson
 export async function item(main, id, { go }) {
   const it = await db.get('items', id);
@@ -64,7 +74,7 @@ export async function item(main, id, { go }) {
 const editing = { shelf: false, lessons: false };
 const here = () => location.hash.replace(/^#\/?/, '');
 
-async function open(main, go, { subjectId, tab = 'lessons', lessonId, sheetId, adding = false }) {
+async function open(main, go, { subjectId, tab = 'lessons', lessonId, sheetId, checkQ, building = false, adding = false }) {
   const subjects = (await db.all('subjects')).sort((a, b) => a.order - b.order);
   const lessons = await db.all('lessons');
   if (!subjects.length) adding = true;
@@ -83,6 +93,8 @@ async function open(main, go, { subjectId, tab = 'lessons', lessonId, sheetId, a
 
   const desk = main.querySelector('#desk');
   if (adding) return addSubject(desk, go, subjects);
+  if (checkQ) return checking.view(desk, go, s, sheetId, checkQ, { subjIco });
+  if (building) return examgen.view(desk, go, s, { subjIco });
   if (sheetId) return sheets.view(desk, go, s, sheetId, { subjIco, lang: langOf(s) });
   return notebookDesk(desk, go, s, lessons.filter(l => l.subjectId === s.id), tab, lessonId);
 }
@@ -207,9 +219,10 @@ async function notebookDesk(desk, go, s, lessons, tab, lessonId) {
   lessons.sort(byOrder);
   const approved = lessons.filter(l => l.status === 'approved').length;
   const units = unitsOf(lessons).filter(Boolean).length;
-  const toc = tab === 'contents', kind = { practice: 'homework', exams: 'exam' }[tab];
-  const title = { contents: 'תוכן המחברת – ', practice: 'תרגילים ותרגול בבית – ', exams: 'הכנה למבחן – ' }[tab] || '';
-  const sub = tab === 'exams' ? 'צילום דפי תרגול ותרגול שאלה אחר שאלה'
+  const toc = tab === 'contents', src = tab === 'sources', kind = { practice: 'homework', exams: 'exam' }[tab];
+  const title = { contents: 'תוכן המחברת – ', practice: 'תרגילים ותרגול בבית – ', exams: 'הכנה למבחן – ', sources: 'מקורות עזר פתוחים – ' }[tab] || '';
+  const sub = src ? 'הסברים קצרים, סרטונים עם כתוביות ותרגול נוסף ממקורות פתוחים ואמינים'
+    : tab === 'exams' ? 'צילום דפי תרגול ותרגול שאלה אחר שאלה'
     : tab === 'practice' ? 'תרגילי בית: מקלידים, כותבים בעט או מכתיבים את התשובות'
     : lessons.length ? `${toc && units ? count(units, 'יחידת לימוד', 'יחידות לימוד') + ' · ' : ''}${count(lessons.length, 'דף שיעור', 'דפי שיעור')} · ${approved} מאושרים` : 'עוד אין דפי שיעור';
   desk.innerHTML = `
@@ -217,7 +230,7 @@ async function notebookDesk(desk, go, s, lessons, tab, lessonId) {
       <div class="who">${subjIco(s, 'lg')}<div><h1>${title}${esc(s.name)}</h1><p class="sub">${sub}</p></div></div>
       <div class="head-acts">
         ${toc && lessons.length ? `<button class="btn soft" id="readToc">${ICON.speaker}<span>הקראת תוכן העניינים</span></button>` : ''}
-        ${kind ? sheets.headButtons(kind) : `<button class="btn primary" id="newLesson">${ICON.noteAdd}<span>פתיחת דף שיעור חדש</span></button>`}
+        ${src ? sources.headButtons() : kind ? sheets.headButtons(kind) : `<button class="btn primary" id="newLesson">${ICON.noteAdd}<span>פתיחת דף שיעור חדש</span></button>`}
       </div>
     </header>
     <div class="subtabs" role="tablist" aria-label="חלקי המחברת">${SUBTABS.map(([id, label]) =>
@@ -234,20 +247,7 @@ async function notebookDesk(desk, go, s, lessons, tab, lessonId) {
   if (tab === 'contents') return contentsTab(body, go, s, lessons, desk.querySelector('#readToc'));
   if (tab === 'lessons') return lessonsTab(body, go, s, lessons, lessonId);
   if (kind) return sheets.tab(body, desk, go, s, kind, { lessons, items: await db.all('items'), lang: langOf(s) });
-  soonTab(body, tab);
-}
-
-function soonTab(body, tab) {
-  const cards = {
-    sources: [['מקורות עזר פתוחים', 'הסברים ותרגילים ממקורות פתוחים ואמינים, שמתאימים לנושא של השיעור.', ICON.books]],
-  }[tab];
-  setTips(['החלק הזה עוד בבנייה. בינתיים אפשר לכתוב דפי שיעור בלשונית "שיעורים בכיתה".']);
-  body.innerHTML = `<div class="soon-list">${cards.map(([title, text, icon]) => `
-    <article class="soon-card">
-      <div class="row-head"><h3>${title}</h3>${soon}</div>
-      ${sayLine(text, 'p', 'why')}
-      <div><button class="btn soft" disabled>${icon}<span>${title}</span></button></div>
-    </article>`).join('')}</div>`;
+  if (src) return sources.tab(body, desk, go, s, { lessons, lang: langOf(s) });
 }
 
 // ---------- the notebook's table of contents: its lessons, grouped in units ----------
@@ -545,7 +545,7 @@ function lessonSheet(el, go, s, l, page, card) {
       </header>
       <div id="pageBody"></div>
       <footer class="sheet-foot">
-        <button class="btn soft" disabled>${ICON.books}<span>תגבור ממקורות פתוחים</span>${soon}</button>
+        <button class="btn soft" id="boostLesson">${ICON.books}<span>תגבור ממקורות פתוחים</span></button>
         <div class="group">
           <button class="btn soft" id="makeHomework">${ICON.quiz}<span>הכן תרגיל בית</span></button>
           <button class="btn" id="approve"></button>
@@ -642,6 +642,7 @@ function lessonSheet(el, go, s, l, page, card) {
   };
   el.querySelector('#recNote').onclick = () => ctl.dictate();
   // homework from this lesson: a sheet that remembers where it came from, for the teacher's questions
+  el.querySelector('#boostLesson').onclick = () => sources.openFor(s, sources.topicOfLesson(s, l), go);
   el.querySelector('#makeHomework').onclick = async () => go('sheet/' + (await sheets.create(s, 'homework', { fromLesson: l, title: 'תרגיל בית – ' + l.name })).id);
   approveBtn.onclick = async () => {
     l.status = l.status === 'approved' ? 'draft' : 'approved';

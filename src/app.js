@@ -25,6 +25,8 @@ const ROUTES = [
   ['lesson/:id', 'binder', binder.lesson],
   ['item/:id', 'binder', binder.item],
   ['sheet/:id', 'binder', binder.sheet],
+  ['check/:id/:q', 'binder', binder.check],
+  ['exam-sample/:id', 'binder', binder.sampleExam],
   ['exam', 'exam', exam.render],
   ['setup', 'setup', setup.welcome],
   ['setup/q', 'setup', setup.question],
