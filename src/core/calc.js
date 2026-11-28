@@ -4,14 +4,16 @@
 import { ICON } from './ui.js';
 import { speakQueue } from './speech.js';
 
+// the scientific keys sit small on top; the everyday ones are big, four to a row
+const SCI = ['sin', 'cos', 'tan', '√', 'x²', '^', 'π', 'Ans'];
 const KEYS = [
-  ['sin', 'cos', 'tan', '√', 'x²'],
-  ['(', ')', 'π', '^', '⌫'],
-  ['7', '8', '9', '÷', 'C'],
-  ['4', '5', '6', '×', 'Ans'],
-  ['1', '2', '3', '−', '%'],
-  ['0', '.', '=', '+', ''],
+  'C', '(', ')', '÷',
+  '7', '8', '9', '×',
+  '4', '5', '6', '−',
+  '1', '2', '3', '+',
+  '0', '.', '%', '=',
 ];
+const kind = k => /^[\d.]$/.test(k) ? 'num' : k === '=' ? 'eq' : k === 'C' ? 'clr' : '÷×−+'.includes(k) ? 'op' : '';
 const SAY = { '+': ' ועוד ', '−': ' פחות ', '-': ' פחות ', '×': ' כפול ', '÷': ' חלקי ', '^': ' בחזקת ', '²': ' בריבוע ', '√': ' שורש ', 'π': ' פאי ', '(': ' סוגריים ', ')': ' סוף סוגריים ', '%': ' אחוז ', '.': ' נקודה ' };
 
 // ---------- the arithmetic: a small parser, never eval ----------
@@ -107,14 +109,19 @@ function build() {
   panel.innerHTML = `
     <header class="calc-head">
       <h2>מחשבון</h2>
+      <span class="calc-deg" title="זוויות במעלות">DEG</span>
       <button class="calc-say" aria-label="הקראת התרגיל">${ICON.speaker}</button>
       <button class="calc-close" aria-label="סגירה">×</button>
     </header>
     <div class="calc-screen" dir="ltr">
-      <input class="calc-in" data-no-voice inputmode="none" aria-label="התרגיל" autocomplete="off">
       <output class="calc-out" aria-live="polite"></output>
+      <div class="calc-line">
+        <button class="calc-back" data-k="⌫" aria-label="מחיקת התו האחרון">⌫</button>
+        <input class="calc-in" data-no-voice inputmode="none" aria-label="התרגיל" autocomplete="off">
+      </div>
     </div>
-    <div class="calc-keys" dir="ltr">${KEYS.flat().map(k => k ? `<button data-k="${k}" class="${/^[\d.]$/.test(k) ? 'num' : k === '=' ? 'eq' : ''}">${k}</button>` : '<span></span>').join('')}</div>
+    <div class="calc-keys calc-sci" dir="ltr">${SCI.map(k => `<button data-k="${k}">${k}</button>`).join('')}</div>
+    <div class="calc-keys" dir="ltr">${KEYS.map(k => `<button data-k="${k}" class="${kind(k)}">${k}</button>`).join('')}</div>
     <button class="btn soft calc-put">הוספת התוצאה לדף</button>`;
   document.body.appendChild(panel);
   const input = panel.querySelector('.calc-in'), out = panel.querySelector('.calc-out');
@@ -144,8 +151,10 @@ function build() {
     input.value += { 'x²': '²', sin: 'sin(', cos: 'cos(', tan: 'tan(', '√': '√(' }[k] || k;
     show();
   };
-  panel.querySelector('.calc-keys').addEventListener('pointerdown', e => e.preventDefault());
-  panel.querySelector('.calc-keys').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) press(b.dataset.k); });
+  panel.querySelectorAll('.calc-keys, .calc-back').forEach(x => {
+    x.addEventListener('pointerdown', e => e.preventDefault());
+    x.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) press(b.dataset.k); });
+  });
   input.addEventListener('input', () => { done = false; show(); });
   input.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); equals(); } });
   panel.querySelector('.calc-close').onclick = () => toggleCalc(false);

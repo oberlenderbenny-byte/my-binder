@@ -1,6 +1,7 @@
 // A photographed or scanned page that the lesson is written on top of: pen strokes over its
 // diagrams, measurements, text boxes and recorded voice notes pinned to a spot.
-//   scan block: { id, type: 'scan', title, image, strokes: [...], marks: [...] }
+//   scan block: { id, type: 'scan', title, at, image, strokes: [...], marks: [...], ocr?, ocrSure?, ocrMarks? }
+//   ocr: the text read off the page; ocrSure: how sure the reader was (0-100); ocrMarks: highlighted lines
 //   mark: { id, t, kind: 'text' | 'measure' | 'voice', x, y, x2?, y2?, text?, audio? }
 // Positions are fractions of the page's width, so everything stays in place at any size.
 
@@ -56,7 +57,7 @@ async function enhance(src) {
   return c.toDataURL('image/jpeg', 0.85);
 }
 
-async function rotate(src) {
+export async function rotate(src) {
   const img = await loadImg(src);
   const c = canvasOf(img.naturalHeight, img.naturalWidth), ctx = c.getContext('2d');
   ctx.translate(c.width, 0); ctx.rotate(Math.PI / 2);
@@ -69,7 +70,7 @@ export const toolsHTML = () => `
   <div class="scan-tools">
     <div class="seg" role="group" aria-label="כלי">${MODES.map(([m, label]) => `<button class="mini" data-mode="${m}">${label}</button>`).join('')}</div>
     <div class="seg">
-      <button class="mini accent" data-ocr>הפיכה לדף טקסט</button>
+      <button class="mini accent" data-ocr>זיהוי הטקסט בדף</button>
       <button class="mini" data-rotate>סיבוב</button>
       <button class="mini" data-enhance>שיפור סריקה</button>
       <button class="mini" data-export>שמירה כתמונה</button>
@@ -84,7 +85,7 @@ export const stageHTML = () => `
     <div class="scan-marks"></div>
   </div>`;
 
-export function mount(box, b, { save, name, lang = 'he', toText = null }) {
+export function mount(box, b, { save, name, lang = 'he', onRead = null }) {
   b.strokes ||= []; b.marks ||= [];
   const stage = box.querySelector('.scan-stage');
   const img = stage.querySelector('img');
@@ -280,15 +281,18 @@ export function mount(box, b, { save, name, lang = 'he', toText = null }) {
     enBtn.setAttribute('aria-pressed', !!b.enhanced);
   });
   enBtn.setAttribute('aria-pressed', !!b.enhanced);
-  // read the printed text off the page and open it as a page of its own, to edit and listen to
+  // read the printed text off the page and show it beside the photo, to fix, listen to and mark.
+  // Once read, the button opens that text again instead of reading the page once more.
   const ocrBtn = box.querySelector('[data-ocr]');
-  ocrBtn.onclick = () => busy(ocrBtn, async () => {
+  if (b.ocr !== undefined) ocrBtn.textContent = 'הטקסט שזוהה בדף';
+  ocrBtn.onclick = () => b.ocr !== undefined ? onRead?.() : busy(ocrBtn, async () => {
     hint.textContent = 'מכינה את קורא הטקסט… בפעם הראשונה זה לוקח קצת זמן.';
     try {
-      const text = await readText(b.image, { lang, onProgress: p => { hint.textContent = `קוראת את הדף… ${Math.round(p * 100)}%`; } });
+      const { text, confidence } = await readText(b.image, { lang, onProgress: p => { hint.textContent = `קוראת את הדף… ${Math.round(p * 100)}%`; } });
       if (!text) { hint.textContent = 'לא מצאתי טקסט בדף. אפשר לנסות "שיפור סריקה" ואז שוב.'; return; }
       hint.textContent = HINTS[mode];
-      toText?.(text);
+      b.ocr = text; b.ocrSure = Math.round(confidence); b.ocrMarks = [];
+      save(); onRead?.();
     } catch (e) {
       hint.textContent = navigator.onLine ? 'קריאת הטקסט לא הצליחה. נסי שוב.' : 'בפעם הראשונה צריך אינטרנט כדי להוריד את קורא הטקסט.';
     }

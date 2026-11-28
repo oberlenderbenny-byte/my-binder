@@ -136,3 +136,56 @@ export async function render(main, { go }) {
   });
   bindRead(main);
 }
+
+// The setup summary on its own page, opened from the settings list ("סיכום להורה"):
+// what she turned on, where she got stuck, and how long it took.
+export function setupRender(main, { go }) {
+  const who = callMe() || 'הילדה', st = setupSummary();
+  const text = [
+    `סיכום הגדרות האייפד של ${who}`,
+    `הופעלו ${st.done.length} מתוך ${st.recs.length} הגדרות${st.took ? `, תוך כ-${st.took} דקות` : ''}.`,
+    '', 'נתקעה ב:', ...(st.stuck.length ? st.stuck.map(x => `- ${x.title}: ${x.step} (${x.n} פעמים)${x.done ? ', בסוף הצליחה' : ''}`) : ['- לא נתקעה']),
+    '', 'הופעלו:', ...st.done.map(r => '- ' + r.title),
+    '', 'עוד לא הופעלו:', ...st.left.map(r => '- ' + r.title),
+    '', 'תשובות לשאלון:', ...visibleQs().filter(answerOf).map(q => `- ${q.text} ${answerOf(q)}`),
+  ].join('\n');
+  const list = (title, items, cls = '') => `
+    <article class="set-card ${cls}">
+      <h2>${title}</h2>
+      <ul class="plist">${items.length ? items.map(x => `<li>${x}</li>`).join('') : '<li class="muted">אין</li>'}</ul>
+    </article>`;
+  main.innerHTML = `
+    <section class="set-page">
+      <header class="set-head"><div>
+        <h1>סיכום להורה</h1>
+        <p class="set-sub">מה ${esc(who)} הפעילה, איפה נתקעה וכמה זמן זה לקח. הנתונים נשמרים רק במכשיר הזה.</p>
+      </div></header>
+      <div class="set-stats">
+        <article class="set-stat"><b class="ok">${st.done.length}/${st.recs.length}</b><span class="set-note">הגדרות הופעלו</span></article>
+        <article class="set-stat"><b class="${st.stuck.length ? 'warn' : ''}">${st.stuck.length}</b><span class="set-note">שלבים שבהם נתקעה</span></article>
+        <article class="set-stat"><b>${st.took ? st.took + ' דק׳' : '—'}</b><span class="set-note">מההתחלה עד ההגדרה האחרונה</span></article>
+      </div>
+      ${list('נתקעה ב', st.stuck.map(x => `<strong>${x.title}</strong><br><span class="muted">${x.step} · ${x.n === 1 ? 'פעם אחת' : x.n + ' פעמים'}${x.done ? ' · בסוף הצליחה' : ''}</span>`), st.stuck.length ? 'warn-card' : '')}
+      ${list('הופעלו', st.done.map(r => r.title))}
+      ${list('עוד לא הופעלו', st.left.map(r => r.title))}
+      <textarea id="summaryText" readonly hidden></textarea>
+      <footer class="set-foot">
+        <span class="set-foot-alt">
+          <button class="btn soft" data-go="setup/results">חזרה</button>
+          <button class="btn ghost" id="resetTrial">איפוס נתוני הניסיון</button>
+        </span>
+        <button class="btn primary" id="copySummary">${ICON.notes}<span>העתקת הסיכום</span></button>
+      </footer>
+    </section>`;
+  const ta = main.querySelector('#summaryText');
+  ta.value = text;
+  main.querySelector('#copySummary').onclick = e => {
+    const b = e.currentTarget;
+    const fallback = () => { ta.hidden = false; ta.style.cssText = 'width:100%;min-height:200px;font:inherit;font-size:16px'; ta.select(); b.textContent = 'סמנו והעתיקו את הטקסט'; };
+    try { navigator.clipboard.writeText(text).then(() => { b.innerHTML = `${ICON.check}<span>הועתק</span>`; }, fallback); } catch (err) { fallback(); }
+  };
+  twoTap(main.querySelector('#resetTrial'), 'בטוח? לחיצה נוספת מוחקת את הסימונים', () => {
+    Object.assign(state.setup, { done: {}, doneAt: {}, stuck: {}, t0: null });
+    save(); go('setup/parent');
+  });
+}

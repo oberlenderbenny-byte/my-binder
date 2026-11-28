@@ -29,8 +29,48 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he' 
   // with more than one page, they sit one behind the other under small tabs, like the
   // scanned worksheet and the squared page beside it; only the open one is shown
   let active = s.blocks[0]?.id, scanCtl = null;
+  // the photographed page whose read-off text is open beside it, with marking on or off
+  let reading = null, marking = false;
 
-  const card = (b, i) => `
+  const lines = b => b.ocr.split('\n');
+  const paras = b => b.ocr.split(/\n\s*\n/).filter(p => p.trim()).length;
+  // the text read off a photographed page, beside the photo: fixed by typing, heard, and marked
+  const ocrCard = (b, i) => `
+    <section class="block-card scan ocr-view" data-block="${b.id}">
+      <header class="ocr-head">
+        <div class="grow">
+          <h2>דף מצולם — ${esc(titleOf(b, i))}</h2>
+          <p class="sub">${b.at ? `צולם ב־${new Date(b.at).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })} • ` : ''}הטקסט זוהה: אפשר לתקן, להקשיב ולסמן</p>
+        </div>
+        <div class="ocr-acts">
+          <button class="btn soft" data-ocr-back>חזרה לתמונה</button>
+          <label class="btn soft">${ICON.camera}<span>צילום דף נוסף</span><input type="file" accept="image/*" hidden data-ocr-more></label>
+          <button class="btn primary" data-ocr-save>${ICON.check}<span>שמירה כדף שיעור</span></button>
+        </div>
+      </header>
+      <div class="ocr-cols">
+        <section class="ocr-src" aria-label="תמונת המקור">
+          <div class="ocr-bar"><h3>תמונת המקור</h3><span class="grow"></span>
+            <button class="icon-btn" data-ocr-zoom aria-pressed="false" aria-label="הגדלת התמונה">${ICON.search}</button>
+            <button class="mini" data-ocr-turn>סיבוב</button>
+          </div>
+          <div class="ocr-img"><img src="${b.image}" alt="הדף המצולם"></div>
+          <p class="ocr-status" aria-live="polite">${paras(b) === 1 ? 'זוהתה פסקה אחת' : `זוהו ${paras(b)} פסקאות`}${b.ocrSure < 70 ? ' • כדאי לבדוק: חלק מהמילים אולי זוהו לא נכון' : ''}</p>
+        </section>
+        <section class="ocr-txt" aria-label="טקסט מזוהה">
+          <div class="ocr-bar"><h3>טקסט מזוהה ומונגש</h3><span class="grow"></span>
+            <button class="mini" data-ocr-listen>${ICON.speaker}<span>הקראת הדף</span></button>
+            <button class="mini" data-ocr-mark aria-pressed="${marking}">${ICON.pen}<span>הדגשה</span></button>
+          </div>
+          ${marking
+            ? `<p class="ocr-note">לוחצים על שורה כדי לסמן אותה. לחיצה נוספת מורידה את הסימון.</p>
+               <div class="ocr-lines">${lines(b).map((t, n) => t.trim() ? `<button class="ocr-line" data-line="${n}" aria-pressed="${(b.ocrMarks || []).includes(t)}">${esc(t)}</button>` : '<span class="ocr-gap"></span>').join('')}</div>`
+            : `<textarea class="block-text ocr-text" id="ocr-${b.id}" aria-label="הטקסט שזוהה">${esc(b.ocr)}</textarea>`}
+        </section>
+      </div>
+    </section>`;
+
+  const card = (b, i) => b.type === 'scan' && b.id === reading && b.ocr !== undefined ? ocrCard(b, i) : `
     <section class="block-card ${b.type}" data-block="${b.id}">
       <div class="block-head">
         <div class="block-label">
@@ -93,6 +133,45 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he' 
     input.addEventListener('blur', () => finish(true));
   };
 
+  const bindOcr = (box, b, i) => {
+    const ta = box.querySelector('.ocr-text');
+    if (ta) {
+      if (lang === 'en') { ta.lang = 'en'; ta.dir = 'ltr'; }
+      ta.addEventListener('input', () => { b.ocr = ta.value; save(s); });
+    }
+    box.querySelector('[data-ocr-back]').onclick = () => { reading = null; render(); };
+    box.querySelector('[data-ocr-more]').onchange = e => { const f = e.target.files[0]; if (f) { reading = null; addScan(f); } };
+    // the text becomes a page of its own right after the photo, to keep writing in
+    box.querySelector('[data-ocr-save]').onclick = () => {
+      const page = { ...newPage(paper), text: b.ocr.trim(), title: 'טקסט מ' + titleOf(b, i) };
+      s.blocks.splice(s.blocks.indexOf(b) + 1, 0, page);
+      reading = null; active = page.id;
+      save(s); render();
+    };
+    box.querySelector('[data-ocr-listen]').onclick = () => {
+      const rows = [...box.querySelectorAll('.ocr-line')];
+      speakQueue(rows.length ? rows.map(r => ({ text: r.textContent, el: r })) : [{ text: b.ocr.trim() || 'אין טקסט.', el: ta }]);
+    };
+    box.querySelector('[data-ocr-mark]').onclick = () => { marking = !marking; render(); };
+    box.querySelectorAll('.ocr-line').forEach(r => r.onclick = () => {
+      const t = lines(b)[r.dataset.line], set = new Set(b.ocrMarks || []);
+      set.has(t) ? set.delete(t) : set.add(t);
+      b.ocrMarks = [...set]; save(s);
+      r.setAttribute('aria-pressed', set.has(t));
+    });
+    const pic = box.querySelector('.ocr-img'), zoom = box.querySelector('[data-ocr-zoom]');
+    zoom.onclick = () => zoom.setAttribute('aria-pressed', pic.classList.toggle('zoom'));
+    // turning the photo would move what was written on it, so like on the page itself it only turns while clean
+    const turn = box.querySelector('[data-ocr-turn]'), status = box.querySelector('.ocr-status');
+    turn.onclick = async () => {
+      if (b.strokes.length || b.marks.length) { status.textContent = 'אפשר לסובב רק דף שעוד לא כתבו עליו.'; return; }
+      turn.disabled = true;
+      b.image = await scan.rotate(b.image);
+      if (b.original) b.original = await scan.rotate(b.original);
+      save(s); render();
+    };
+  };
+
   const render = () => {
     observers.splice(0).forEach(o => o.disconnect());
     disposers.splice(0).forEach(f => f());
@@ -101,7 +180,7 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he' 
     const open = s.blocks.find(b => b.id === active);
     draw.setWhitePaper(open?.type === 'scan' || !!el.dataset.paperTint);
     el.innerHTML = `
-      ${s.blocks.some(b => b.type === 'draw' || b.type === 'scan') ? draw.toolbarHTML(paper, { lang }) : ''}
+      ${s.blocks.some(b => b.type === 'draw' || b.type === 'scan') && open?.id !== reading ? draw.toolbarHTML(paper, { lang }) : ''}
       ${tabs()}
       <div class="page">
         ${s.blocks.map((b, i) => b.id === active ? card(b, i) : '').join('')}
@@ -125,7 +204,7 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he' 
     s.blocks.forEach((b, i) => {
       const box = el.querySelector(`[data-block="${b.id}"]`);
       if (!box) return;
-      box.querySelector('.block-title').addEventListener('input', e => {
+      box.querySelector('.block-title')?.addEventListener('input', e => {
         b.title = e.target.value.trim(); save(s);
         const tab = el.querySelector(`[data-page-tab="${b.id}"] span`);
         if (tab) tab.textContent = titleOf(b, i);
@@ -137,15 +216,9 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he' 
       });
       const del = box.querySelector('[data-del]');
       if (del) twoTap(del, 'בטוח?', () => removePage(b));
-      if (b.type === 'scan') {
-        // the text read off the scan becomes a page of its own, right after it
-        const toText = text => {
-          const page = { ...newPage(paper), text, title: 'טקסט מ' + titleOf(b, i) };
-          s.blocks.splice(s.blocks.indexOf(b) + 1, 0, page);
-          active = page.id;
-          save(s); render();
-        };
-        scanCtl = scan.mount(box, b, { save: () => save(s), name, lang, toText });
+      if (b.type === 'scan' && box.classList.contains('ocr-view')) bindOcr(box, b, i);
+      else if (b.type === 'scan') {
+        scanCtl = scan.mount(box, b, { save: () => save(s), name, lang, onRead: () => { reading = b.id; marking = false; render(); } });
         disposers.push(scanCtl.dispose);
       }
       else if (b.type === 'draw') {
@@ -196,7 +269,7 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he' 
   const addDrawing = () => add(newPage(paper));
   // a scanned page goes first: the rest of the lesson is written around it
   const addScan = async file => {
-    const block = { id: newId(), type: 'scan', image: await scan.importImage(file), strokes: [], marks: [] };
+    const block = { id: newId(), type: 'scan', at: Date.now(), image: await scan.importImage(file), strokes: [], marks: [] };
     number(block);
     s.blocks.unshift(block);
     active = block.id;

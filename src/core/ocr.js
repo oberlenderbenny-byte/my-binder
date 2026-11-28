@@ -12,7 +12,8 @@ const load = () => loading ||= new Promise((res, rej) => {
   document.head.appendChild(s);
 });
 
-// the page's own language first: Hebrew for most notebooks, English for the English one
+// the page's own language first: Hebrew for most notebooks, English for the English one.
+// Gives the text and how sure the reader was of it (0-100), to say when it is worth checking.
 export async function readText(image, { lang = 'he', onProgress = () => {} } = {}) {
   const T = await load();
   const worker = await T.createWorker(lang === 'en' ? ['eng', 'heb'] : ['heb', 'eng'], 1, {
@@ -20,7 +21,7 @@ export async function readText(image, { lang = 'he', onProgress = () => {} } = {
   });
   try {
     const { data } = await worker.recognize(image);
-    return tidy(data.text);
+    return { text: tidy(data.text), confidence: data.confidence };
   } finally { worker.terminate(); }
 }
 

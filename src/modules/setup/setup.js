@@ -16,15 +16,18 @@ export const answerOf = q => {
 };
 
 export function welcome(main, { go }) {
+  const again = Object.keys(S().answers).length > 0;
   main.innerHTML = `
-    <section class="panel">
+    <section class="wiz-card">
       <h1>${callMe() ? `היי ${callMe()}, ` : ''}בואי נתאים את האייפד בשבילך</h1>
-      ${sayLine('אני אשאל אותך כמה שאלות קצרות על קריאה וכתיבה. אין תשובות נכונות או לא נכונות.')}
-      ${sayLine('בסוף תקבלי רשימה של הגדרות שיעזרו לך, עם הסבר פשוט איך מפעילים כל אחת.')}
-      <div class="nav">
-        <button class="btn primary" id="start">${Object.keys(S().answers).length ? 'לענות מחדש' : 'מתחילים'}</button>
-        ${Object.keys(S().answers).length ? '<button class="btn ghost" id="toResults">לרשימה שלי</button>' : ''}
+      <div class="wiz-lines">
+        ${sayLine('אני אשאל אותך כמה שאלות קצרות על קריאה וכתיבה. אין תשובות נכונות או לא נכונות.')}
+        ${sayLine('בסוף תקבלי רשימה של הגדרות שיעזרו לך, עם הסבר פשוט איך מפעילים כל אחת.')}
       </div>
+      <footer class="wiz-foot">
+        ${again ? '<button class="btn soft" id="toResults">לרשימה שלי</button>' : '<span></span>'}
+        <button class="btn primary" id="start">${again ? 'לענות מחדש' : 'מתחילים'}</button>
+      </footer>
     </section>`;
   main.querySelector('#start').onclick = () => { S().idx = 0; save(); go('setup/q'); };
   const tr = main.querySelector('#toResults');
@@ -45,11 +48,13 @@ export function question(main, { go }) {
   const val = S().answers[q.id];
   const answered = q.multi ? (val || []).length > 0 : !!val;
   main.innerHTML = `
-    <div class="steps" aria-hidden="true">${qs.map((_, i) => `<span class="${i <= S().idx ? 'done' : ''}"></span>`).join('')}</div>
-    <section class="panel">
-      <span class="count">שאלה ${S().idx + 1} מתוך ${qs.length}</span>
-      ${sayLine(q.text, 'h2', 'q-text')}
-      ${q.hint ? `<p class="hint">${q.hint}</p>` : ''}
+    <div class="steps" role="progressbar" aria-label="התקדמות בשאלון" aria-valuemin="1" aria-valuemax="${qs.length}" aria-valuenow="${S().idx + 1}">${qs.map((_, i) => `<span class="${i <= S().idx ? 'done' : ''}"></span>`).join('')}</div>
+    <section class="wiz-card">
+      <header class="wiz-head">
+        <span class="count">שאלה ${S().idx + 1} מתוך ${qs.length}</span>
+        ${sayLine(q.text, 'h2', 'q-text')}
+      </header>
+      ${q.hint ? `<p class="wiz-hint">${q.hint}</p>` : ''}
       <div class="options" role="${q.multi ? 'group' : 'radiogroup'}">
         ${q.options.map(o => `
           <div class="opt-row">
@@ -57,10 +62,10 @@ export function question(main, { go }) {
             <button class="opt ${q.multi ? 'multi' : ''}" data-v="${o.v}" aria-pressed="${isSel(o.v, val)}"><span class="box"></span><span>${o.t}</span></button>
           </div>`).join('')}
       </div>
-      <div class="nav">
-        <button class="btn primary" id="next" ${answered ? '' : 'disabled'}>${S().idx === qs.length - 1 ? 'לתוצאות' : 'הבא'}</button>
-        <button class="btn ghost" id="back">חזרה</button>
-      </div>
+      <footer class="wiz-foot">
+        <button class="btn soft" id="back">חזרה</button>
+        <button class="btn primary" id="next" ${answered ? '' : 'disabled'}>${S().idx === qs.length - 1 ? 'לרשימה שלי' : 'הבא'}</button>
+      </footer>
     </section>`;
 
   main.querySelectorAll('.opt').forEach(b => b.onclick = () => {
@@ -133,7 +138,7 @@ export function results(main, { go }) {
       </section>`;
     }).join('')}
     <div class="nav">
-      <button class="btn ghost" data-go="parent">סיכום להורה</button>
+      <button class="btn ghost" data-go="setup/parent">סיכום להורה</button>
       <button class="btn ghost" data-go="setup">לענות שוב על השאלות</button>
     </div>`;
 

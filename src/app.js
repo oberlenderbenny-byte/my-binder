@@ -33,6 +33,7 @@ const ROUTES = [
   ['setup', 'setup', setup.welcome],
   ['setup/q', 'setup', setup.question],
   ['setup/results', 'setup', setup.results],
+  ['setup/parent', 'setup', parent.setupRender],
   ['settings', 'settings', settings.render],
   ['parent', 'settings', parent.render],
   ['backup', 'settings', backup.render],
