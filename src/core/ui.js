@@ -20,6 +20,11 @@ export const ICON = {
   plus: svg('<path d="M12 5v14M5 12h14"/>'),
   pen: svg('<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/><path d="M14.5 5.5l3 3"/>'),
   sparkle: svg('<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/>', 'stroke-width="1.6"'),
+  // the Owlik owl, in its own colours; the pupils' glints take the colour of what is behind them
+  logo: `<svg class="logo" viewBox="0 0 120 100" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g stroke="#8E90F2" stroke-width="5"><path d="M12 17C28 -1 92 -1 108 17"/><path d="M6 6C6 13 12 17 24 18C40 19 53 25 60 34"/><path d="M114 6C114 13 108 17 96 18C80 19 67 25 60 34"/><path d="M16.7 30.6A26 26 0 1 0 52.7 67.9"/><path d="M103.3 30.6A26 26 0 1 1 67.3 67.9"/><path d="M60 57C52 62 51 70 60 83C69 70 68 62 60 57Z"/></g><g stroke="#5B5CE6" stroke-width="6"><path d="M35.2 32.2A16 16 0 1 0 46 61.9"/><path d="M84.8 32.2A16 16 0 1 1 74 61.9"/></g><circle cx="40" cy="46" r="10" fill="#8E90F2"/><circle cx="80" cy="46" r="10" fill="#8E90F2"/><circle class="glint" cx="44" cy="42.5" r="3.4"/><circle class="glint" cx="84" cy="42.5" r="3.4"/></svg>`,
+  eye: svg('<path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z"/><circle cx="12" cy="12" r="3"/>'),
+  eyeOff: svg('<path d="M10.6 5.1A9.7 9.7 0 0 1 12 5c6 0 9.5 7 9.5 7a17 17 0 0 1-2.6 3.5M6.6 6.6C3.9 8.4 2.5 12 2.5 12s3.5 7 9.5 7a9.4 9.4 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/>'),
+  arrowLeft: svg('<path d="M19 12H5M11 6l-6 6 6 6"/>'),
   dict: svg('<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z"/><path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3"/><path d="M9 7.5h6M9 11h4"/>'),
   books: svg('<path d="M4 4h5v16H4zM10 4h5v16h-5z"/><path d="m16 5 4-1 3 15-4 1z"/>'),
   quiz: svg('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17.5h0"/>'),

@@ -66,7 +66,7 @@ export async function render(main, { go }) {
     };
     // on the iPad the share sheet offers Files, iCloud Drive and AirDrop; elsewhere it downloads
     if (navigator.maxTouchPoints > 1 && navigator.canShare && navigator.canShare({ files: [file] })) {
-      try { await navigator.share({ files: [file], title: 'גיבוי הקלסר שלי' }); done(); }
+      try { await navigator.share({ files: [file], title: 'גיבוי Owlik' }); done(); }
       catch (e) { if (e.name !== 'AbortError') msg.textContent = 'השמירה לא הצליחה. נסי שוב.'; }
       return;
     }

@@ -10,6 +10,7 @@ import * as profile from './modules/profile.js';
 import * as parent from './modules/parent.js';
 import * as exam from './modules/exam.js';
 import * as backup from './modules/backup.js';
+import * as login from './modules/login.js';
 
 load();
 document.documentElement.lang = 'he';
@@ -30,6 +31,7 @@ const ROUTES = [
   ['setup/results', 'setup', setup.results],
   ['parent', 'setup', parent.render],
   ['backup', 'setup', backup.render],
+  ['login', null, login.render],
   ['profile', null, profile.render],
   ['profile/first', null, profile.render],
 ];
@@ -55,10 +57,11 @@ const app = document.getElementById('app');
 function shell(tab) {
   return `
     <div class="bar">
+      <a class="brand" href="#/" aria-label="Owlik, חזרה לקלסר">${ICON.logo}<span>Owlik</span></a>
       <div class="who-bar">
         <div class="me-wrap">
           <button class="me-pill" id="profileBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="meMenu">
-            <span class="me">${avatar('sm')}<span>${callMe() || 'הקלסר שלי'}</span></span>
+            <span class="me">${avatar('sm')}<span>${callMe() || 'הפרופיל שלי'}</span></span>
             <span class="me-settings">${ICON.sliders}<span>הגדרות</span></span>
           </button>
           <div class="me-menu" id="meMenu" role="menu" hidden>
@@ -94,13 +97,17 @@ async function route() {
   // #/start is the direct link: straight into the binder, getting to know her can wait for the menu
   if (current() === 'start') { state.profile.skipped = true; save(); return go(''); }
   if (!state.profile.name && !state.profile.skipped && !current().startsWith('profile')) return go('profile/first');
+  // her own way in, with her code when she set one
+  if (login.needsLogin() && current() !== 'login' && current() !== 'profile/first') { login.remember(current()); return go('login'); }
+  if (current() === 'login' && !login.needsLogin()) return go('');
   const m = match(current()) || match('');
   stopSpeaking();
   stopDictation();
   if (cleanup) { try { cleanup(); } catch (e) {} cleanup = null; }
   // build the page off-screen and swap it in when it's ready, so a tap never shows a blank page
   const next = document.createElement('div');
-  next.innerHTML = shell(m.tab);
+  // the way in stands alone, without the bar
+  next.innerHTML = m.pattern === 'login' ? '<main id="main" class="app-main login-main"></main>' : shell(m.tab);
   owl.setTips([]);
   const main = next.querySelector('#main');
   // the binder spreads across the iPad; everything else reads better in one calm column

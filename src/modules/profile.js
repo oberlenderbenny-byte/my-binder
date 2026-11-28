@@ -1,7 +1,8 @@
 // Profile: name, nickname, avatar, and her setup answers as editable preferences.
 
 import { state, save, AVATAR_COLORS } from '../core/state.js';
-import { sayLine, fieldHTML, avatar, esc } from '../core/ui.js';
+import { sayLine, fieldHTML, avatar, esc, twoTap } from '../core/ui.js';
+import { setPin, clearPin, validPin } from './login.js';
 import { visibleQs, answerOf } from './setup/setup.js';
 
 export function render(main, { go, pattern }) {
@@ -33,6 +34,22 @@ export function render(main, { go, pattern }) {
         ${first ? '<a class="btn ghost" href="#/start">אחר כך, ישר לקלסר</a>' : '<button class="btn ghost" id="cancelProfile">חזרה</button>'}
       </div>
     </section>
+    ${first ? '' : `
+    <section class="panel" id="pinPanel">
+      <h2>קוד אישי לכניסה</h2>
+      ${p.pin
+        ? `${sayLine('יש לך קוד אישי. בכל פעם שפותחים את Owlik, כותבים אותו כדי להיכנס.', 'p', 'why')}
+           <div class="nav"><button class="btn ghost" id="newPin">החלפת הקוד</button><button class="btn ghost" id="dropPin">ביטול הקוד</button></div>`
+        : sayLine('רוצה שרק את תוכלי להיכנס למחברות? בוחרים קוד של 4 עד 6 ספרות. כדאי לספר אותו גם להורה.', 'p', 'why')}
+      <div class="pin-set" id="pinSet" ${p.pin ? 'hidden' : ''}>
+        <label for="pin" class="label">הקוד החדש</label>
+        <div class="pin-row">
+          <input id="pin" class="pin-in" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" data-no-voice>
+          <button class="btn primary" id="savePin">שמירת הקוד</button>
+        </div>
+        <p class="login-msg" id="pinMsg" aria-live="polite"></p>
+      </div>
+    </section>`}
     ${!first && answered.length ? `
     <section class="panel">
       <h2>ההעדפות שלי</h2>
@@ -72,6 +89,19 @@ export function render(main, { go, pattern }) {
     save();
     first ? go('setup') : history.back();
   };
+  if (!first) {
+    const pinIn = main.querySelector('#pin'), pinMsg = main.querySelector('#pinMsg');
+    main.querySelector('#savePin').onclick = async () => {
+      const code = pinIn.value.trim();
+      if (!validPin(code)) { pinMsg.textContent = 'הקוד צריך להיות 4 עד 6 ספרות.'; return pinIn.focus(); }
+      await setPin(code);
+      render(main, { go, pattern });
+    };
+    const np = main.querySelector('#newPin');
+    if (np) np.onclick = () => { main.querySelector('#pinSet').hidden = false; pinIn.focus(); };
+    const dp = main.querySelector('#dropPin');
+    if (dp) twoTap(dp, 'בטוח? לוחצים שוב', () => { clearPin(); render(main, { go, pattern }); });
+  }
   const cp = main.querySelector('#cancelProfile');
   if (cp) cp.onclick = () => history.back();
 }
