@@ -8,7 +8,7 @@ import { ICON, esc, record, listen } from '../core/ui.js';
 import { speakQueue } from '../core/speech.js';
 import { setTips } from '../core/owl.js';
 import * as ai from '../core/ai.js';
-import { openFor, topicOfLesson } from './sources.js';
+import { openBoost, topicOfLesson } from './sources.js';
 
 const soon = '<span class="badge soon">בקרוב</span>';
 // vowelled and plain spellings meet: points out, and the doubled ו and י of plain spelling made single
@@ -122,7 +122,7 @@ export async function view(desk, go, s, sheetId, qId, { subjIco }) {
   const $ = x => desk.querySelector(x);
   const wireHints = () => {
     if ($('#moreHint')) $('#moreHint').onclick = () => { shown++; $('#hints').innerHTML = hintsHTML(); wireHints(); };
-    $('#toSources').onclick = () => openFor(s, topic, go);
+    $('#toSources').onclick = () => openBoost(s, topic, go);
     desk.querySelectorAll('[data-lesson]').forEach(b => b.onclick = () => go('lesson/' + b.dataset.lesson));
   };
   wireHints();

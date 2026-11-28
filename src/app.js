@@ -11,6 +11,7 @@ import * as parent from './modules/parent.js';
 import * as exam from './modules/exam.js';
 import * as backup from './modules/backup.js';
 import * as login from './modules/login.js';
+import * as settings from './modules/settings.js';
 
 load();
 document.documentElement.lang = 'he';
@@ -27,14 +28,16 @@ const ROUTES = [
   ['sheet/:id', 'binder', binder.sheet],
   ['check/:id/:q', 'binder', binder.check],
   ['exam-sample/:id', 'binder', binder.sampleExam],
+  ['boost/:id/:topic', 'binder', binder.boostTopic],
   ['exam', 'exam', exam.render],
   ['setup', 'setup', setup.welcome],
   ['setup/q', 'setup', setup.question],
   ['setup/results', 'setup', setup.results],
-  ['parent', 'setup', parent.render],
-  ['backup', 'setup', backup.render],
+  ['settings', 'settings', settings.render],
+  ['parent', 'settings', parent.render],
+  ['backup', 'settings', backup.render],
   ['login', null, login.render],
-  ['profile', null, profile.render],
+  ['profile', 'settings', profile.render],
   ['profile/first', null, profile.render],
 ];
 
@@ -57,6 +60,7 @@ function match(path) {
 const app = document.getElementById('app');
 
 function shell(tab) {
+  const due = settings.reminders();
   return `
     <div class="bar">
       <a class="brand" href="#/" aria-label="Owlik, חזרה לקלסר">${ICON.logo}<span>Owlik</span></a>
@@ -64,17 +68,15 @@ function shell(tab) {
         <div class="me-wrap">
           <button class="me-pill" id="profileBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="meMenu">
             <span class="me">${avatar('sm')}<span>${callMe() || 'הפרופיל שלי'}</span></span>
-            <span class="me-settings">${ICON.sliders}<span>הגדרות</span></span>
+            <span class="me-settings">${ICON.sliders}<span>הגדרות</span>${Object.keys(due).length ? '<span class="dot" aria-label="יש תזכורת"></span>' : ''}</span>
           </button>
           <div class="me-menu" id="meMenu" role="menu" hidden>
             <div class="me-menu-head">
               <span class="muted-sm">הגדרות האייפד של ${callMe() || 'הקלסר'}</span>
               <span>${state.prefs.auto ? 'הקראה אוטומטית מופעלת' : 'הקראה אוטומטית כבויה'} • קצב ${state.prefs.rate}</span>
             </div>
-            <button role="menuitem" data-go="setup">${ICON.sliders}<span>הגדרות האייפד ושאלון התאמה</span></button>
-            <button role="menuitem" data-go="profile">${ICON.person}<span>השם, התמונה והצבע שלי</span></button>
-            <button role="menuitem" data-go="parent">${ICON.books}<span>סיכום להורים</span></button>
-            <button role="menuitem" data-go="backup">${ICON.down}<span>גיבוי והעברה לאייפד אחר</span></button>
+            ${settings.PAGES.map(([path, ico, name]) => `<button role="menuitem" data-go="${path}">${ico}<span>${name}</span>${due[path] ? `<span class="set-due">${due[path]}</span>` : ''}</button>`).join('')}
+            <button role="menuitem" data-go="setup">${ICON.sliders}<span>שאלון ההתאמה והגדרות האייפד</span></button>
           </div>
         </div>
         ${tab !== 'binder' ? `<button class="btn soft back-binder" data-go="">${ICON.binder}<span>חזרה לקלסר</span></button>` : ''}
@@ -98,7 +100,7 @@ async function route() {
   // first run: get to know her before anything else
   // #/start is the direct link: straight into the binder, getting to know her can wait for the menu
   if (current() === 'start') { state.profile.skipped = true; save(); return go(''); }
-  if (!state.profile.name && !state.profile.skipped && !current().startsWith('profile')) return go('profile/first');
+  if (!state.profile.name && !state.profile.skipped && !current().startsWith('profile') && current() !== 'backup') return go('profile/first');
   // her own way in, with her code when she set one
   if (login.needsLogin() && current() !== 'login' && current() !== 'profile/first') { login.remember(current()); return go('login'); }
   if (current() === 'login' && !login.needsLogin()) return go('');
@@ -113,7 +115,8 @@ async function route() {
   owl.setTips([]);
   const main = next.querySelector('#main');
   // the binder spreads across the iPad; everything else reads better in one calm column
-  if (m.tab !== 'binder') main.classList.add('narrow');
+  if (m.tab !== 'binder' && m.tab !== 'settings') main.classList.add('narrow');
+  settings.applyLook();
   const done = (await m.fn(main, ...m.params, { go, pattern: m.pattern })) || null;
   if (my !== seq) { if (done) try { done(); } catch (e) {} return; }  // a newer tap already moved on
   app.replaceChildren(...next.childNodes);

@@ -4,6 +4,7 @@
 
 import { ICON, esc } from './ui.js';
 import { speakQueue } from './speech.js';
+import { state } from './state.js';
 
 const HE = /[֐-׿]/;
 const POS = { Noun: 'שם עצם', Verb: 'פועל', Adjective: 'שם תואר', Adverb: 'תואר הפועל', Pronoun: 'כינוי', Preposition: 'מילת יחס', Interjection: 'מילת קריאה', Conjunction: 'מילת חיבור', Phrase: 'ביטוי', 'Proper noun': 'שם פרטי', Numeral: 'מספר' };
@@ -92,7 +93,7 @@ const firstPart = s => s.split(/[;,]/)[0].trim();
 // one card for a word: the word, a line under it, and labelled sections of meanings
 async function lookCard(mode, word) {
   if (HE.test(word)) {
-    const [he, en] = await Promise.all([settled(heHe(word)), settled(heEn(word))]);
+    const [he, en] = await Promise.all([settled(heHe(word)), state.prefs.en ? settled(heEn(word)) : []]);
     if (!he.length && !en.length) return null;
     const head = he[0]?.word || word, eng = [...new Set(en.flatMap(e => e.meanings))];
     if (mode === 'he' || !eng.length) return {

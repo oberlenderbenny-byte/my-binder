@@ -13,6 +13,7 @@ import * as sheets from './sheets.js';
 import * as sources from './sources.js';
 import * as checking from './check.js';
 import * as examgen from './examgen.js';
+import * as boost from './boost.js';
 import { setDictContext } from '../core/dict.js';
 
 // maths-like subjects write on squared paper; the rest on lined paper
@@ -64,6 +65,7 @@ export async function check(main, id, q, { go }) {
   return open(main, go, { subjectId: it.subjectId, sheetId: id, checkQ: q });
 }
 export const sampleExam = (main, id, { go }) => open(main, go, { subjectId: id, building: true });
+export const boostTopic = (main, id, topic, { go }) => open(main, go, { subjectId: id, boostOn: topic });
 // old links to a single page open its lesson
 export async function item(main, id, { go }) {
   const it = await db.get('items', id);
@@ -74,7 +76,7 @@ export async function item(main, id, { go }) {
 const editing = { shelf: false, lessons: false };
 const here = () => location.hash.replace(/^#\/?/, '');
 
-async function open(main, go, { subjectId, tab = 'lessons', lessonId, sheetId, checkQ, building = false, adding = false }) {
+async function open(main, go, { subjectId, tab = 'lessons', lessonId, sheetId, checkQ, building = false, boostOn = '', adding = false }) {
   const subjects = (await db.all('subjects')).sort((a, b) => a.order - b.order);
   const lessons = await db.all('lessons');
   if (!subjects.length) adding = true;
@@ -95,6 +97,7 @@ async function open(main, go, { subjectId, tab = 'lessons', lessonId, sheetId, c
   if (adding) return addSubject(desk, go, subjects);
   if (checkQ) return checking.view(desk, go, s, sheetId, checkQ, { subjIco });
   if (building) return examgen.view(desk, go, s, { subjIco });
+  if (boostOn) return boost.view(desk, go, s, boostOn, { subjIco, lang: langOf(s) });
   if (sheetId) return sheets.view(desk, go, s, sheetId, { subjIco, lang: langOf(s) });
   return notebookDesk(desk, go, s, lessons.filter(l => l.subjectId === s.id), tab, lessonId);
 }
@@ -121,14 +124,14 @@ function shelf(subjects, lessons, active, closed) {
   return `
     <aside class="shelf" aria-label="המחברות שלי">
       <div class="shelf-head">
-        <h2>המחברות שלי</h2>${subjects.length ? `<span class="badge-num">${subjects.length}</span>` : ''}
+        <h2>המחברות שלי</h2><span class="badge-num">${subjects.length}</span>
         <span class="grow"></span>
         ${subjects.length && !closed ? `<button class="icon-btn" id="editShelf" aria-pressed="${editing.shelf}" aria-label="${editing.shelf ? 'סיום עריכה' : 'עריכת המחברות'}">${editing.shelf ? ICON.check : ICON.edit}</button>` : ''}
         ${active && !editing.shelf ? `<button class="icon-btn" id="shelfToggle" aria-expanded="${!closed}" aria-label="${closed ? 'פתיחת המחברות' : 'צמצום המחברות'}">${ICON.sidebar}</button>` : ''}
       </div>
-      ${subjects.length ? `<ul class="shelf-list">${rows}</ul>` : ''}
+      ${subjects.length ? `<ul class="shelf-list">${rows}</ul>` : `<div class="shelf-empty">${ICON.notebook}<p>הקלסר עדיין ריק. בחרי את המקצוע הראשון משמאל כדי להתחיל.</p></div>`}
       ${editing.shelf ? '<button class="btn primary" id="doneShelf">סיום עריכה</button>'
-        : `<button class="btn soft" id="newNotebook" title="מחברת חדשה">${ICON.plus}<span>מחברת חדשה</span></button>`}
+        : subjects.length ? `<button class="btn soft" id="newNotebook" title="מחברת חדשה">${ICON.plus}<span>מחברת חדשה</span></button>` : ''}
       <button class="shelf-foot" data-go="setup">
         <span>תצורת אייפד</span>
         <b>הקראה אוטומטית ${state.prefs.auto ? 'מופעלת' : 'כבויה'} · קצב ${state.prefs.rate}</b>
@@ -181,28 +184,82 @@ function wireShelf(main, go, subjects, active) {
 }
 
 // ---------- add a notebook ----------
+// the first notebook (and every new one): pick a subject from cards, or write another name
+const SUBJECT_INFO = {
+  'מתמטיקה': 'כולל שרטוטים ותרגול', 'היסטוריה': 'סיכומים ומילון מושגים', 'אנגלית': 'קריאה דו־לשונית ותרגום',
+  'מדעים': 'ניסויים ומושגי יסוד', 'ספרות': 'יצירות וניתוח טקסט', 'אזרחות': 'מושגים ושאלות חזרה',
+  'לשון': 'דקדוק, הבנת הנקרא וכתיבה', 'תנ״ך': 'פרקים, דמויות ומושגים', 'ביולוגיה': 'גוף האדם והטבע', 'גאוגרפיה': 'מפות, אזורים ואקלים',
+};
+const FIRST_SIX = ['מתמטיקה', 'היסטוריה', 'אנגלית', 'מדעים', 'ספרות', 'אזרחות'];
 function addSubject(desk, go, subjects) {
-  const taken = new Set(subjects.map(x => x.name));
-  setTips(['כל מחברת היא מקצוע. בתוכה שומרים את דפי השיעור, תרגילי הבית וההכנה למבחנים.']);
-  desk.innerHTML = `
-    <section class="panel add-subject">
-      <h1>${subjects.length ? 'מחברת חדשה' : (callMe() ? `הקלסר של ${callMe()}` : 'הקלסר שלי')}</h1>
-      ${sayLine(subjects.length ? 'באיזה מקצוע?' : 'הקלסר עדיין ריק. בחרי מקצוע כדי לפתוח את המחברת הראשונה.', 'p', 'why')}
-      <div class="chips">${SUGGESTED.filter(n => !taken.has(n)).map(n => `<button class="chip" data-add="${esc(n)}">+ ${esc(n)}</button>`).join('')}</div>
-      ${fieldHTML('newSubject', 'מקצוע אחר', '', { placeholder: 'שם המקצוע' })}
-      <div class="nav"><button class="btn primary" id="addSubject">הוספה</button>
-        ${subjects.length ? '<button class="btn ghost" id="cancelAdd">ביטול</button>' : ''}</div>
-    </section>`;
-  const add = async name => {
-    name = name.trim();
-    if (!name) return desk.querySelector('#newSubject').focus();
-    const s = await db.put('subjects', { id: db.uid(), name, color: AVATAR_COLORS[subjects.length % AVATAR_COLORS.length], order: subjects.length, createdAt: Date.now() });
+  const taken = new Set(subjects.map(x => x.name)), first = !subjects.length;
+  const all = [...FIRST_SIX, ...SUGGESTED.filter(n => !FIRST_SIX.includes(n))].filter(n => !taken.has(n));
+  let pick = all[0] || '', more = false;
+  setTips(['כל מחברת היא מקצוע. בתוכה שומרים את דפי השיעור, תרגילי הבית וההכנה למבחנים.', 'אפשר להוסיף עוד מחברות בכל רגע.']);
+  const name = callMe();
+  const title = first ? (name ? `היי ${name}! הקלסר שלך מוכן למקצוע הראשון` : 'הקלסר שלך מוכן למקצוע הראשון') : 'מחברת חדשה';
+  const lead = first ? 'בחרי מקצוע אחד כדי לפתוח מחברת ראשונה. אפשר להוסיף עוד מחברות בכל רגע.' : 'באיזה מקצוע תהיה המחברת החדשה?';
+  const card = n => `
+    <button class="subj-pick" data-pick="${esc(n)}" aria-pressed="${n === pick}">
+      <span class="pick-ico" aria-hidden="true">${n === 'אנגלית' ? 'A' : esc(n.charAt(0))}</span>
+      <span class="subj-pick-text"><b>${esc(n === 'אנגלית' ? 'אנגלית (EN)' : n)}</b><span>${esc(SUBJECT_INFO[n] || '')}</span></span>
+    </button>`;
+  const draw = () => {
+    const shown = more ? all : all.slice(0, 6), typed = desk.querySelector('#newSubject')?.value || '';
+    desk.innerHTML = `
+      <section class="panel-card add-first">
+        <header class="add-head">
+          <div class="add-who">
+            ${first ? `<span class="add-logo">${ICON.logo}</span>` : ''}
+            <div><h1>${esc(title)}</h1><p class="muted">${lead}</p></div>
+          </div>
+          <button class="btn lead" id="readAdd">${ICON.speaker}<span>הקראת העמוד</span></button>
+        </header>
+        ${all.length ? `
+          <div class="add-pick">
+            <span class="dict-label">בחירה מהירה של מקצוע</span>
+            <div class="subj-grid" role="group" aria-label="מקצועות מוצעים">${shown.map(card).join('')}</div>
+            ${all.length > 6 && !more ? '<button class="link" id="moreSubj">עוד מקצועות</button>' : ''}
+          </div>` : ''}
+        <div class="add-foot">
+          <label class="add-other">
+            <span class="dict-label">או כתבי שם של מקצוע אחר</span>
+            <input id="newSubject" class="add-input" value="${esc(typed)}" placeholder="למשל: גיאוגרפיה, תנ״ך, מוזיקה…" autocomplete="off">
+          </label>
+          <div class="add-acts">
+            <button class="btn primary" id="addSubject">${ICON.plus}<span>פתיחת מחברת ${esc(typed.trim() || pick)}</span></button>
+            ${first ? '' : '<button class="btn ghost" id="cancelAdd">ביטול</button>'}
+          </div>
+        </div>
+      </section>`;
+    wire();
+  };
+  const add = async n => {
+    n = (n || '').trim();
+    if (!n) return desk.querySelector('#newSubject').focus();
+    const s = await db.put('subjects', { id: db.uid(), name: n, color: AVATAR_COLORS[subjects.length % AVATAR_COLORS.length], order: subjects.length, createdAt: Date.now() });
     go('lesson/' + (await newLesson(s)).id);
   };
-  desk.querySelectorAll('[data-add]').forEach(b => b.onclick = () => add(b.dataset.add));
-  desk.querySelector('#addSubject').onclick = () => add(desk.querySelector('#newSubject').value);
-  const c = desk.querySelector('#cancelAdd');
-  if (c) c.onclick = () => history.back();
+  const wire = () => {
+    const input = desk.querySelector('#newSubject'), btn = desk.querySelector('#addSubject');
+    desk.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { pick = b.dataset.pick; input.value = ''; draw(); });
+    input.oninput = () => {
+      const typed = input.value.trim();
+      desk.querySelectorAll('[data-pick]').forEach(b => b.setAttribute('aria-pressed', !typed && b.dataset.pick === pick));
+      btn.querySelector('span').textContent = `פתיחת מחברת ${typed || pick}`;
+    };
+    input.onkeydown = e => { if (e.key === 'Enter') add(input.value || pick); };
+    btn.onclick = () => add(input.value.trim() || pick);
+    const m = desk.querySelector('#moreSubj');
+    if (m) m.onclick = () => { more = true; draw(); };
+    const c = desk.querySelector('#cancelAdd');
+    if (c) c.onclick = () => history.back();
+    desk.querySelector('#readAdd').onclick = () => speakQueue([
+      { text: title, el: desk.querySelector('h1') }, { text: lead, el: null },
+      ...[...desk.querySelectorAll('[data-pick]')].map(b => ({ text: b.dataset.pick, el: b })),
+    ]);
+  };
+  draw();
 }
 
 // a new lesson goes to the top of the list. The notebook remembers it was started, so a brand-new
@@ -642,10 +699,11 @@ function lessonSheet(el, go, s, l, page, card) {
   };
   el.querySelector('#recNote').onclick = () => ctl.dictate();
   // homework from this lesson: a sheet that remembers where it came from, for the teacher's questions
-  el.querySelector('#boostLesson').onclick = () => sources.openFor(s, sources.topicOfLesson(s, l), go);
+  el.querySelector('#boostLesson').onclick = () => sources.openBoost(s, sources.topicOfLesson(s, l), go);
   el.querySelector('#makeHomework').onclick = async () => go('sheet/' + (await sheets.create(s, 'homework', { fromLesson: l, title: 'תרגיל בית – ' + l.name })).id);
   approveBtn.onclick = async () => {
     l.status = l.status === 'approved' ? 'draft' : 'approved';
+    if (l.status === 'approved') l.approvedAt = Date.now();
     showStatus();
     await db.put('lessons', l);
     if (l.status === 'approved' && state.prefs.auto) speakQueue([{ text: 'השיעור אושר ונשמר בקלסר.', el: approveBtn }]);

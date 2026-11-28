@@ -16,6 +16,8 @@ const enc = encodeURIComponent;
 // a topic another screen asked for ("תגבור" on a lesson or a sheet)
 let asked = '';
 export function openFor(s, topic, go) { asked = (topic || '').trim(); go(`subject/${s.id}/sources`); }
+// the boost screen: a short explanation in steps and a quick practice, on one topic
+export const openBoost = (s, topic, go) => go(`boost/${s.id}/${enc((topic || s.name).trim())}`);
 export const topicOfLesson = (s, l) => (l && (l.unit || (!DEFAULT_NAME.test(l.name) && l.name))) || s.name;
 
 // topics to offer: the notebook's units, then lesson names that say what was learned
@@ -30,7 +32,7 @@ function topicsOf(s, lessons) {
 // ---------- Wikipedia: the first sentences of the best matches ----------
 const cache = new Map();
 const tidy = t => t.replace(/\s*\((?:[^()]|\([^()]*\))*\)/g, '').replace(/\s+([,.;:])/g, '$1').replace(/\s+/g, ' ').trim();
-async function wiki(lang, q) {
+export async function wiki(lang, q) {
   const site = lang === 'en' ? 'simple.wikipedia.org' : 'he.wikipedia.org', key = site + ':' + q;
   if (!cache.has(key)) {
     const params = new URLSearchParams({ action: 'query', format: 'json', formatversion: 2, origin: '*', generator: 'search', gsrsearch: q, gsrlimit: 4, prop: 'extracts|info', exintro: 1, explaintext: 1, exsentences: 3, exlimit: 4, inprop: 'url' });
@@ -184,6 +186,6 @@ export async function tab(body, desk, go, s, { lessons, lang }) {
 
   // the header's button: what the latest lesson was about
   const boost = desk.querySelector('#boost');
-  if (boost) boost.onclick = () => search(topicOfLesson(s, [...lessons].pop()));
+  if (boost) boost.onclick = () => openBoost(s, topicOfLesson(s, [...lessons].pop()), go);
   search(topic);
 }

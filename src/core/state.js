@@ -9,8 +9,14 @@ export const AVATAR_COLORS = ['#6366F1', '#7C3AED', '#EC4899', '#F43F5E', '#F59E
 export const AVATAR_INK = { '#F59E0B': '#0F172A', '#10B981': '#0F172A', '#06B6D4': '#0F172A' };
 
 export const state = {
-  prefs: { auto: true, rate: 0.9, lastBackup: null, lastIn: null },
-  profile: { name: '', nick: '', color: AVATAR_COLORS[0], photo: null, skipped: false, pin: null },
+  prefs: {
+    auto: true, rate: 0.9, lastBackup: null, lastIn: null,
+    // languages, reading and writing (settings.js); size and space are the starting look of every notebook
+    level: null, size: 1, space: 'normal', en: true, voice: true, pen: true,
+    // parents and backup
+    parentEmail: '', friday: false, sentAt: null, backupNag: true,
+  },
+  profile: { name: '', nick: '', color: AVATAR_COLORS[0], photo: null, skipped: false, pin: null, look: null, accent: 'indigo' },
   setup: { answers: {}, idx: 0, done: {}, doneAt: {}, stuck: {}, t0: null },
 };
 

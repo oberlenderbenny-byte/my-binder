@@ -4,7 +4,8 @@
 
 import * as db from '../core/db.js';
 import { state, save } from '../core/state.js';
-import { ICON, sayLine, twoTap } from '../core/ui.js';
+import { ICON, twoTap } from '../core/ui.js';
+import { frame, head, bindRead } from './settings.js';
 
 const APP = 'my-binder', STORES = ['subjects', 'lessons', 'items'];
 const fmt = t => new Date(t).toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -29,21 +30,37 @@ async function restore(d) {
 }
 
 export async function render(main, { go }) {
-  const now = await pack();
-  main.innerHTML = `
-    <section class="panel">
-      <h1>גיבוי והעברה לאייפד אחר</h1>
-      ${sayLine('כל המחברות, הדפים, התמונות וההגדרות נשמרים בקובץ אחד. את הקובץ שומרים בקבצים או ב-iCloud, או שולחים ב-AirDrop, ופותחים אותו באייפד השני.', 'p', 'why')}
-      <div class="stat-row">
-        <div class="stat"><b>${now.subjects.length}</b><span>מחברות</span></div>
-        <div class="stat"><b>${now.lessons.length}</b><span>שיעורים</span></div>
-        <div class="stat"><b>${state.prefs.lastBackup ? fmt(state.prefs.lastBackup) : 'עוד לא'}</b><span>גיבוי אחרון</span></div>
-      </div>
-      <div class="nav">
-        <button class="btn primary" id="saveBackup">${ICON.down}<span>שמירת קובץ גיבוי</span></button>
-        <label class="btn soft" id="openBackup">${ICON.up}<span>פתיחת קובץ גיבוי</span><input type="file" accept=".json,application/json" hidden></label>
+  const now = await pack(), last = state.prefs.lastBackup;
+  main.innerHTML = frame('backup', `
+    ${head('גיבוי והעברה לאייפד אחר', 'כל המחברות, הדפים, התמונות וההגדרות נשמרים בקובץ אחד. שומרים אותו בקבצים או ב-iCloud, או שולחים ב-AirDrop.')}
+
+    <article class="set-card">
+      <div class="row-head wrap">
+        <span class="set-row-main"><span class="set-big-ico ${last ? 'ok' : ''}" aria-hidden="true">${last ? ICON.checkCircle : ICON.down}</span>
+          <span><h3>${last ? 'הגיבוי האחרון' : 'עוד לא נשמר גיבוי'}</h3>
+          <p class="set-sub" id="backupStatus">${last ? `נשמר ב-${fmt(last)} · ` : 'עכשיו בקלסר: '}${counts(now)}</p></span></span>
+        <button class="btn primary" id="saveBackup">${ICON.down}<span>גיבוי עכשיו</span></button>
       </div>
       <p class="saved" id="backupMsg" aria-live="polite"></p>
+      <label class="set-opt check ${state.prefs.backupNag ? 'on' : ''}"><span class="set-opt-main"><span><b>תזכורת לגבות פעם בשבוע</b><span class="set-note">נקודה קטנה בתפריט ההגדרות כשעבר שבוע מהגיבוי האחרון</span></span></span>
+        <input type="checkbox" id="nag" ${state.prefs.backupNag ? 'checked' : ''}></label>
+    </article>
+
+    <article class="set-card">
+      <h3>העברה לאייפד אחר</h3>
+      <ol class="set-steps">
+        <li class="set-sub">כאן לוחצים "גיבוי עכשיו" ושולחים את הקובץ ב-AirDrop לאייפד החדש (או שומרים ב-iCloud Drive).</li>
+        <li class="set-sub">באייפד החדש פותחים את Owlik, ובתפריט ההגדרות בוחרים "גיבוי והעברה לאייפד אחר".</li>
+        <li class="set-sub">לוחצים "בחירת גיבוי לשחזור" ובוחרים את הקובץ. הכול חוזר כמו שהיה.</li>
+      </ol>
+      <p class="muted-sm">העברה בקוד קצר, בלי קובץ <span class="badge soon">בקרוב</span></p>
+    </article>
+
+    <article class="set-card">
+      <div class="row-head wrap">
+        <div><h3>שחזור מגיבוי קודם</h3><p class="set-sub">אם חסרה מחברת או סיכום, אפשר לפתוח קובץ גיבוי שנשמר קודם.</p></div>
+        <label class="btn soft" id="openBackup">${ICON.up}<span>בחירת גיבוי לשחזור</span><input type="file" accept=".json,application/json" hidden></label>
+      </div>
       <div class="restore-card" id="restoreCard" hidden>
         <p class="say" id="restoreWhat"></p>
         <div class="nav">
@@ -51,9 +68,11 @@ export async function render(main, { go }) {
           <button class="btn ghost" id="cancelRestore">ביטול</button>
         </div>
       </div>
-      <p class="privacy">הקובץ נשאר אצלך: הוא לא נשלח לשום מקום, אלא אם שולחים אותו בעצמך.</p>
-    </section>`;
+    </article>
+    <p class="privacy">הקובץ נשאר אצלך: הוא לא נשלח לשום מקום, אלא אם שולחים אותו בעצמך.</p>`);
 
+  main.querySelector('#nag').onchange = e => { state.prefs.backupNag = e.target.checked; e.target.closest('.set-opt').classList.toggle('on', e.target.checked); save(); };
+  bindRead(main);
   const msg = main.querySelector('#backupMsg');
   main.querySelector('#saveBackup').onclick = async () => {
     const d = await pack();
@@ -63,6 +82,7 @@ export async function render(main, { go }) {
     const done = () => {
       state.prefs.lastBackup = d.savedAt; save();
       msg.textContent = `נשמר: ${counts(d)} (${mb(text.length)})`;
+      main.querySelector('#backupStatus').textContent = `נשמר ב-${fmt(d.savedAt)} · ${counts(d)}`;
     };
     // on the iPad the share sheet offers Files, iCloud Drive and AirDrop; elsewhere it downloads
     if (navigator.maxTouchPoints > 1 && navigator.canShare && navigator.canShare({ files: [file] })) {

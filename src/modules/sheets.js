@@ -12,7 +12,7 @@ import { speakQueue } from '../core/speech.js';
 import { setTips } from '../core/owl.js';
 import { importImage } from '../items/scan.js';
 import { readText } from '../core/ocr.js';
-import { openFor, topicOfLesson } from './sources.js';
+import { openBoost, topicOfLesson } from './sources.js';
 
 const KIND = {
   homework: { one: 'תרגיל בית', tab: 'practice' },
@@ -210,7 +210,7 @@ export async function view(desk, go, s, id, { subjIco, lang }) {
       $('#saveSheet').innerHTML = `${ICON.checkCircle}<span>נשמר במחברת</span>`;
       speakQueue([{ text: 'התרגיל נשמר במחברת.', el: null }]);
     };
-    if ($('#boostSheet')) $('#boostSheet').onclick = () => openFor(s, from ? topicOfLesson(s, from) : (sh.title.split('–').pop().trim() || s.name), go);
+    if ($('#boostSheet')) $('#boostSheet').onclick = () => openBoost(s, from ? topicOfLesson(s, from) : (sh.title.split('–').pop().trim() || s.name), go);
     if ($('#delSheet')) {
       let armed = false;
       $('#delSheet').onclick = async e => {

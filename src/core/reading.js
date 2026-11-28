@@ -1,8 +1,9 @@
 // How the writing in a notebook reads: letter size, spacing and the paper's colour.
 // Each notebook keeps its own (subject.read), so English can be bigger than maths;
-// a new notebook starts from the defaults.
+// a new notebook starts from the defaults she picked in settings (prefs.size, prefs.space).
 
 import { esc } from './ui.js';
+import { state } from './state.js';
 
 export const SIZES = [0.9, 1, 1.15, 1.3, 1.45];
 export const SPACES = {
@@ -21,7 +22,7 @@ export const TINTS = {
 };
 export const DEFAULT = { size: 1, space: 'normal', tint: 'none' };
 
-export const readOf = subject => ({ ...DEFAULT, ...(subject && subject.read) });
+export const readOf = subject => ({ ...DEFAULT, size: state.prefs.size, space: state.prefs.space, ...(subject && subject.read) });
 export const isLight = r => r.tint !== 'none' && !!TINTS[r.tint];
 
 export function apply(el, r) {

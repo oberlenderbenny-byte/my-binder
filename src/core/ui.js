@@ -1,6 +1,6 @@
 // Shared building blocks: icons, sayable text, the smart text field, avatar.
 
-import { state, AVATAR_COLORS, AVATAR_INK } from './state.js';
+import { state } from './state.js';
 import { speakQueue, stopSpeaking } from './speech.js';
 
 const svg = (body, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra}>${body}</svg>`;
@@ -165,10 +165,11 @@ export function stopDictation() {
 }
 
 export function avatar(size) {
-  const p = state.profile;
-  if (p.photo) return `<span class="avatar ${size}" style="background-image:url('${p.photo}')"></span>`;
-  const color = AVATAR_COLORS.includes(p.color) ? p.color : AVATAR_COLORS[0];
-  return `<span class="avatar ${size}" style="background-color:${color};color:${AVATAR_INK[color] || '#FFFFFF'}">${callMe().charAt(0) || ICON.person}</span>`;
+  const p = state.profile, look = p.look || (p.photo ? 'photo' : 'letter');
+  if (look === 'photo' && p.photo) return `<span class="avatar ${size}" style="background-image:url('${p.photo}')"></span>`;
+  if (look === 'owl') return `<span class="avatar owl-av ${size}">${ICON.logo}</span>`;
+  // the letter sits on the binder's own colour
+  return `<span class="avatar letter ${size}">${callMe().charAt(0) || ICON.person}</span>`;
 }
 
 // destructive buttons ask for a second tap instead of a dialog
