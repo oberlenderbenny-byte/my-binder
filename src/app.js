@@ -73,7 +73,7 @@ function shell(tab) {
         ${tab !== 'binder' ? `<button class="btn soft back-binder" data-go="">${ICON.binder}<span>חזרה לקלסר</span></button>` : ''}
       </div>
       <div class="bar-end">
-        <button class="owl" id="owlBtn" aria-label="טיפים מהינשוף" aria-expanded="false" aria-controls="owlPanel">${ICON.owl}<span class="dot" id="owlDot" hidden></span></button>
+        <button class="owl" id="owlBtn" aria-label="טיפים מהינשוף" aria-expanded="false" aria-controls="owlPanel">${ICON.logo}<span class="dot" id="owlDot" hidden></span></button>
         <label class="toggle"><input type="checkbox" id="auto" ${state.prefs.auto ? 'checked' : ''}> הקראה אוטומטית</label>
         <div class="me-wrap">
           <button class="me-pill" id="profileBtn" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="meMenu">
@@ -92,7 +92,7 @@ function shell(tab) {
       </div>
     </div>
     <section class="owl-panel" id="owlPanel" hidden>
-      <div class="owl-head">${ICON.owl}<h2>טיפים מהינשוף</h2><button class="owl-close" id="owlClose" aria-label="סגירה">×</button></div>
+      <div class="owl-head">${ICON.logo}<h2>טיפים מהינשוף</h2><button class="owl-close" id="owlClose" aria-label="סגירה">×</button></div>
       <div class="owl-tips" id="owlTips"></div>
     </section>
     <main id="main" class="app-main" style="display:flex;flex-direction:column;gap:20px"></main>`;

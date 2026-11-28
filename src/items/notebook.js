@@ -39,13 +39,15 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he' 
     <section class="block-card scan ocr-view" data-block="${b.id}">
       <header class="ocr-head">
         <div class="grow">
-          <h2>דף מצולם — ${esc(titleOf(b, i))}</h2>
-          <p class="sub">${b.at ? `צולם ב־${new Date(b.at).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })} • ` : ''}הטקסט זוהה: אפשר לתקן, להקשיב ולסמן</p>
+          ${b.toText ? `<h2>צילום לטקסט</h2>
+          <p class="sub">בודקים את הטקסט שזוהה ומתקנים מה שצריך. אחרי "הכנסה לדף" התמונה יורדת והטקסט נשאר בדף.</p>`
+          : `<h2>דף מצולם — ${esc(titleOf(b, i))}</h2>
+          <p class="sub">${b.at ? `צולם ב־${new Date(b.at).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })} • ` : ''}הטקסט זוהה: אפשר לתקן, להקשיב ולסמן</p>`}
         </div>
         <div class="ocr-acts">
-          <button class="btn soft" data-ocr-back>חזרה לתמונה</button>
-          <label class="btn soft">${ICON.camera}<span>צילום דף נוסף</span><input type="file" accept="image/*" hidden data-ocr-more></label>
-          <button class="btn primary" data-ocr-save>${ICON.check}<span>שמירה כדף שיעור</span></button>
+          ${b.toText ? '<button class="btn soft" data-ocr-cancel>ביטול</button>' : `<button class="btn soft" data-ocr-back>חזרה לתמונה</button>
+          <label class="btn soft">${ICON.camera}<span>צילום דף נוסף</span><input type="file" accept="image/*" hidden data-ocr-more></label>`}
+          <button class="btn primary" data-ocr-save>${ICON.check}<span>${b.toText ? 'הכנסה לדף' : 'שמירה כדף שיעור'}</span></button>
         </div>
       </header>
       <div class="ocr-cols">
@@ -139,12 +141,20 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he' 
       if (lang === 'en') { ta.lang = 'en'; ta.dir = 'ltr'; }
       ta.addEventListener('input', () => { b.ocr = ta.value; save(s); });
     }
-    box.querySelector('[data-ocr-back]').onclick = () => { reading = null; render(); };
-    box.querySelector('[data-ocr-more]').onchange = e => { const f = e.target.files[0]; if (f) { reading = null; addScan(f); } };
-    // the text becomes a page of its own right after the photo, to keep writing in
+    // a photo taken only for its text goes away once the text is in; cancelling takes it away too
+    const drop = () => { draw.forget(b); s.blocks = s.blocks.filter(x => x !== b); };
+    if (b.toText) box.querySelector('[data-ocr-cancel]').onclick = () => { drop(); reading = null; save(s); render(); };
+    else {
+      box.querySelector('[data-ocr-back]').onclick = () => { reading = null; render(); };
+      box.querySelector('[data-ocr-more]').onchange = e => { const f = e.target.files[0]; if (f) { reading = null; addScan(f); } };
+    }
+    // the text becomes a page of its own right after the photo (or in its place), to keep writing in
     box.querySelector('[data-ocr-save]').onclick = () => {
-      const page = { ...newPage(paper), text: b.ocr.trim(), title: 'טקסט מ' + titleOf(b, i) };
+      // on the lined page the lines follow one another, without the blank rows the reader puts between them
+      const text = b.toText ? b.ocr.trim().replace(/\n\s*\n/g, '\n') : b.ocr.trim();
+      const page = { ...newPage(paper), text, title: b.toText ? 'טקסט מצולם' : 'טקסט מ' + titleOf(b, i) };
       s.blocks.splice(s.blocks.indexOf(b) + 1, 0, page);
+      if (b.toText) drop();
       reading = null; active = page.id;
       save(s); render();
     };
@@ -269,13 +279,16 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he' 
   };
   const addDrawing = () => add(newPage(paper));
   // a scanned page goes first: the rest of the lesson is written around it
-  const addScan = async file => {
-    const block = { id: newId(), type: 'scan', at: Date.now(), image: await scan.importImage(file), strokes: [], marks: [] };
+  // toText: the photo is only for its text, which is read at once and checked before it goes into the page
+  const addScan = async (file, { toText = false } = {}) => {
+    const block = { id: newId(), type: 'scan', at: Date.now(), image: await scan.importImage(file), strokes: [], marks: [], ...(toText && { toText }) };
     number(block);
     s.blocks.unshift(block);
     active = block.id;
     save(s); render();
-    el.querySelector(`[data-block="${block.id}"]`).scrollIntoView({ behavior: 'smooth', block: 'start' });
+    const box = el.querySelector(`[data-block="${block.id}"]`);
+    box.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (toText) box.querySelector('[data-ocr]')?.click();
   };
 
   render();

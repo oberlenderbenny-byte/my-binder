@@ -235,7 +235,7 @@ function tableStrip(s, subjects, lessons) {
       <p class="ts-text"><b>פתחתי את ${esc(s.name)} לפי המערכת</b><span>שעה ${live.n} · עד <bdi>${live.end.replace(/^0/, '')}</bdi></span></p>
       <div class="ts-acts">
         <div class="pop-wrap">
-          <button class="btn soft small" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="tableMenu"><span>מחברת אחרת</span>${ICON.chev}</button>
+          <button class="btn soft smallall" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="tableMenu"><span>מחברת אחרת</span>${ICON.chev}</button>
           <div class="pop-menu ts-menu" id="tableMenu" role="menu" hidden>
             <button role="menuitem" aria-current="true" data-go="subject/${s.id}/lessons">${subjIco(s, 'sm')}<span class="grow">לפי המערכת עכשיו: ${esc(s.name)}</span>${ICON.check}</button>
             ${next ? `<p class="ts-next">השעה הבאה: ${esc(next.name)} · <bdi>${live.next.start.replace(/^0/, '')}</bdi></p>` : ''}
@@ -341,6 +341,7 @@ const newLesson = oneAtATime(async (s, lessons = []) => {
 async function notebookDesk(desk, go, s, lessons, tab, lessonId, subjects) {
   if (tab === 'lessons' && !lessons.length && !s.started) { go('lesson/' + (await newLesson(s)).id); return; }
   lessons.sort(byOrder);
+  if (tab === 'syllabus') return syllabusPage(desk, go, s, lessons);
   const approved = lessons.filter(l => l.status === 'approved').length;
   const units = unitsOf(lessons).filter(Boolean).length;
   const toc = tab === 'contents', src = tab === 'sources', kind = { practice: 'homework', exams: 'exam' }[tab];
@@ -394,16 +395,32 @@ const FILTERS = [
   ['photo', 'דפים מצולמים'],
 ];
 
-// the syllabus on top; the lessons and the saved words fold under it once there is a syllabus
-let tocOpen = null;
+// the syllabus is filled once, at the start of the year, on a page of its own; it shows as one line here
+function syllabusLine(s) {
+  const list = s.syllabus || [], n = list.length, done = list.filter(t => t.status === 'done').length;
+  return `<section class="syl-line">
+    ${n ? `<div class="syl-line-sum"><b>סילבוס</b><span>${done} מתוך ${n} נושאים כוסו</span>
+        <div class="syl-bar" role="progressbar" aria-label="נושאים שכוסו" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${done}"><span class="done" style="width:${100 * done / n}%"></span></div></div>
+      <button class="btn soft small" data-go-syl>${ICON.edit}<span>עריכת הסילבוס</span></button>`
+    : `<span class="syl-line-sum"><b>סילבוס</b><span>עוד אין נושאים לשנה</span></span>
+      <button class="btn soft small" data-go-syl>${ICON.plus}<span>הוספת סילבוס</span></button>`}
+  </section>`;
+}
+function syllabusPage(desk, go, s, lessons) {
+  desk.innerHTML = `
+    <div class="nb-row">
+      <p class="nb-sub">${esc(s.name)} · ממלאים פעם אחת, בתחילת השנה</p>
+      <button class="btn primary" id="sylDone">${ICON.check}<span>סיום</span></button>
+    </div>
+    <div id="syllabus"></div>`;
+  syllabus.mount(desk.querySelector('#syllabus'), s, lessons, { lang: langOf(s) });
+  desk.querySelector('#sylDone').onclick = () => go(`subject/${s.id}/contents`);
+}
+
 async function contentsTab(page, go, s, lessons, readBtn) {
-  page.innerHTML = `<div id="syllabus"></div>
-    <details class="toc-fold" ${tocOpen ?? !(s.syllabus || []).length ? 'open' : ''}><summary><h2>התוכן של המחברת</h2>${ICON.chev}</summary><div id="tocBody"></div></details>`;
-  const fold = page.querySelector('.toc-fold');
-  // only her own tap is remembered (the browser also reports a fold that starts open)
-  fold.querySelector('summary').onclick = () => { tocOpen = !fold.open; };
-  let body = page.querySelector('#tocBody'), redraw = () => {};
-  syllabus.mount(page.querySelector('#syllabus'), s, lessons, { lang: langOf(s), onChange: () => redraw() });
+  page.innerHTML = `${syllabusLine(s)}<div id="tocBody"></div>`;
+  page.querySelector('[data-go-syl]').onclick = () => go(`subject/${s.id}/syllabus`);
+  const body = page.querySelector('#tocBody');
   const items = await db.all('items');
   const info = new Map(lessons.map(l => { const bs = pagesIn(items, l.id); return [l.id, { bs, text: textIn(bs), photo: bs.some(b => b.type === 'scan') }]; }));
   setTips(['כאן רואים את כל המחברת: כל דפי השיעור, לפי יחידות.', 'לוחצים על "סידור ליחידות" כדי לקבץ שיעורים לפי נושא.']);
@@ -552,7 +569,7 @@ async function contentsTab(page, go, s, lessons, readBtn) {
       if (!name) { inp.value = inp.dataset.rename; return; }
       for (const l of lessons.filter(v => v.unit === inp.dataset.rename)) await saveUnit(l, name);
       const topic = (s.syllabus || []).find(t => t.name === inp.dataset.rename);
-      if (topic) { topic.name = name; await db.put('subjects', s); syllabus.mount(page.querySelector('#syllabus'), s, lessons, { lang: langOf(s), onChange: () => redraw() }); }
+      if (topic) { topic.name = name; await db.put('subjects', s); }
       draw();
     });
   };
@@ -560,7 +577,6 @@ async function contentsTab(page, go, s, lessons, readBtn) {
     ...(u ? [{ text: u, el: null }] : []),
     ...lessons.filter(l => (l.unit || '') === u).map(l => ({ text: l.name, el: body.querySelector(`[data-row="${l.id}"]`) })),
   ]));
-  redraw = draw;
   draw();
 }
 
@@ -611,15 +627,23 @@ function lessonSheet(el, go, s, l, page, lessons) {
           <button class="act lead" id="readAll">${ICON.speaker}<span>הקראה</span></button>
           <button class="act" id="recNote"><span class="rec">${ICON.mic}</span><span>הכתבה</span></button>
           ${reading.picker(reading.readOf(s), s.name)}
+          <span class="act-sep" aria-hidden="true"></span>
+          <div class="pop-wrap add-split">
+            <button class="act" id="addDraw" aria-label="דף ${PAPER_NAME[paperOf(s)]} נוסף">${ICON.plus}<span>דף נוסף</span></button>
+            <button class="act split-more" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="addMenu" aria-label="סוגי דפים נוספים">${ICON.chev}</button>
+            <div class="pop-menu add-menu" id="addMenu" role="menu" hidden>
+              <button role="menuitem" data-add-draw>${ICON.noteAdd}<span>דף ${PAPER_NAME[paperOf(s)]} לכתיבה בעט</span></button>
+              <label role="menuitem" class="menu-file" id="addScan">${ICON.camera}<span>דף מצולם</span><input type="file" accept="image/*" hidden></label>
+              <label role="menuitem" class="menu-file" id="addText">${ICON.notes}<span>צילום לטקסט</span><input type="file" accept="image/*" hidden></label>
+            </div>
+          </div>
+          <button class="act full-btn" id="full"></button>
           <div class="pop-wrap">
             <button class="icon-btn more-btn" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu" aria-label="עוד אפשרויות לדף">⋯</button>
             <div class="more-menu pop-menu" id="moreMenu" role="menu" hidden>
               <label class="menu-field"><span class="muted-sm">שם השיעור</span><input class="title-input" id="lessonName" value="${esc(l.name)}"></label>
               ${(s.syllabus || []).length || l.unit ? `<label class="menu-field"><span class="muted-sm">נושא בסילבוס</span>
                 <select class="title-input" id="lessonUnit"><option value="">בלי נושא</option>${[...new Set([...(s.syllabus || []).map(t => t.name), ...lessons.map(x => x.unit).filter(Boolean)])].map(u => `<option ${u === l.unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label>` : ''}
-              <button role="menuitem" id="addDraw">${ICON.noteAdd}<span>דף ${PAPER_NAME[paperOf(s)]} לכתיבה בעט</span></button>
-              <label role="menuitem" class="menu-file" id="addScan">${ICON.camera}<span>דף מצולם</span><input type="file" accept="image/*" hidden></label>
-              <button role="menuitem" id="full"></button>
               <div class="menu-sep"></div>
               <button id="delLesson" class="menu-danger">מחיקת הדף</button>
             </div>
@@ -724,15 +748,18 @@ function lessonSheet(el, go, s, l, page, lessons) {
     },
   });
   el.querySelector('#readAll').onclick = () => ctl.readAloud();
-  el.querySelector('#addDraw').onclick = () => ctl.addDrawing();
-  const scanInput = el.querySelector('#addScan input');
-  scanInput.onchange = async () => {
-    const f = scanInput.files[0];
-    scanInput.value = '';
-    if (!f) return;
-    savedEl.textContent = 'טוען את הדף…';
-    try { await ctl.addScan(f); } catch (e) { savedEl.textContent = 'לא הצלחתי לפתוח את התמונה. נסי תמונה אחרת.'; }
-  };
+  el.querySelector('#addDraw').onclick = el.querySelector('[data-add-draw]').onclick = () => ctl.addDrawing();
+  // a photo page, or a photo read straight into text
+  [['#addScan', false], ['#addText', true]].forEach(([sel, toText]) => {
+    const input = el.querySelector(sel + ' input');
+    input.onchange = async () => {
+      const f = input.files[0];
+      input.value = '';
+      if (!f) return;
+      savedEl.textContent = 'טוען את הדף…';
+      try { await ctl.addScan(f, { toText }); } catch (e) { savedEl.textContent = 'לא הצלחתי לפתוח את התמונה. נסי תמונה אחרת.'; }
+    };
+  });
   el.querySelector('#recNote').onclick = () => ctl.dictate();
   twoTap(el.querySelector('#delLesson'), 'בטוח? לוחצים שוב למחיקה', async () => {
     gone = true; clearTimeout(t); t = null;
