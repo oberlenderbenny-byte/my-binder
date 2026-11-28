@@ -21,7 +21,7 @@ const newId = () => 'b' + Date.now().toString(36) + Math.random().toString(36).s
 const kindName = b => b.type === 'draw' ? 'דף ' + draw.paperName(b.paper) : b.type === 'scan' ? 'דף סרוק' : 'פסקה';
 const titleOf = (b, i) => b.title || (b.type === 'text' && i === 0 ? 'עיקרי השיעור' : kindName(b));
 
-export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he' }) {
+export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he', onRender = () => {} }) {
   let s = structuredClone(item.state);
   draw.resetHistory();
   s.blocks.forEach(b => { b.type ||= 'text'; });
@@ -79,10 +79,6 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he' 
           <input class="block-title" value="${esc(titleOf(b, i))}" aria-label="כותרת">
           ${b.type === 'draw' ? '<span class="draw-hint" aria-live="polite"></span>' : ''}
         </div>
-        ${b.type === 'text' || b.type === 'draw' ? `<div class="block-actions">
-          <button class="mini" data-listen="blk-${b.id}">${ICON.speaker}<span>הקראה</span></button>
-          <button class="mini" data-record="blk-${b.id}">${ICON.mic}<span>הוספת קול</span></button>
-        </div>` : ''}
       </div>
       ${b.type === 'scan' ? scan.toolsHTML() + scan.stageHTML()
         : b.type === 'draw' ? draw.sheetHTML(b)
@@ -247,6 +243,7 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he' 
       }
     });
     el.querySelector('#addDraw2').onclick = () => addDrawing();
+    onRender(el);
   };
 
   // a second page of the same kind is numbered: "דף משובץ 1", "דף משובץ 2" and on

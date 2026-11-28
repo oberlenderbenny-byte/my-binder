@@ -76,8 +76,11 @@ export const fieldHTML = (id, label, value, { multiline = false, autocomplete = 
 // Everywhere else the device keyboard's own microphone does the job.
 let dict = null, dictField = null;
 const note = (id, text) => { const n = document.getElementById(id + '-note'); if (n) n.textContent = text; };
-const markRecording = () => document.querySelectorAll('[data-record]').forEach(b =>
-  b.classList.toggle('listening', !!dict && dict.active() && b.dataset.record === dictField));
+// a button for one field lights up while that field listens; the lesson's own dictation button (data-record-any) whenever any does
+const markRecording = () => {
+  document.querySelectorAll('[data-record]').forEach(b => b.classList.toggle('listening', !!dict && dict.active() && b.dataset.record === dictField));
+  document.querySelectorAll('[data-record-any]').forEach(b => b.classList.toggle('listening', !!dict && dict.active()));
+};
 if (window.claude && window.claude.use) window.claude.use('dictation').then(d => {
   if (!d) return;
   dict = d;

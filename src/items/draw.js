@@ -90,6 +90,8 @@ export function penSeen(e) {
 }
 export const onPen = fn => { sheets.add(fn); return () => sheets.delete(fn); };
 export const penTool = () => pen.tool;
+export const setTool = tool => { pen.tool = tool; markAll(); };
+export const typeIcon = () => toolSvg(TOOLS.type[1]);
 // with the eraser in hand the pointer becomes the eraser: a ring as wide as what it will rub out
 // on a page this many pixels wide (a cursor can be at most 128 px)
 export function eraserCursor(pagePx) {
@@ -127,7 +129,7 @@ export const toolbarHTML = (subjectPaper, { lang = 'he' } = {}) => {
   const many = set.rulers.length > 1;
   return `
     <div class="page-tools" role="toolbar" aria-label="כלי כתיבה">
-      <div class="tgroup">${set.write.map(btn).join('')}</div>
+      <div class="tgroup"><span class="look-slot" data-look-slot></span>${set.write.filter(x => x !== 'type').map(btn).join('')}</div>
       <div class="tgroup pens">
         <div class="ruler-pick width-pick">
           <button class="tool" data-width aria-haspopup="menu" aria-expanded="false">${widthSvg(1)}<span class="wname"></span>${CARET}</button>

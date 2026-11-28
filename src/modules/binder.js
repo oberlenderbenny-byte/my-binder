@@ -8,6 +8,7 @@ import { ICON, esc, sayLine, fieldHTML, callMe, twoTap, oneAtATime } from '../co
 import { setTips } from '../core/owl.js';
 import { speakQueue } from '../core/speech.js';
 import * as notebook from '../items/notebook.js';
+import * as draw from '../items/draw.js';
 import * as reading from '../core/reading.js';
 import * as sheets from './sheets.js';
 import * as sources from './sources.js';
@@ -625,8 +626,9 @@ function lessonSheet(el, go, s, l, page, lessons) {
         </div>
         <div class="actions">
           <button class="act lead" id="readAll">${ICON.speaker}<span>הקראה</span></button>
-          <button class="act" id="recNote"><span class="rec">${ICON.mic}</span><span>הכתבה</span></button>
-          ${reading.picker(reading.readOf(s), s.name)}
+          <button class="act" id="recNote" data-record-any><span class="rec">${ICON.mic}</span><span>הכתבה</span></button>
+          <button class="act" id="typeMode" aria-pressed="false" hidden>${draw.typeIcon()}<span>הקלדה</span></button>
+          <span class="look-home" id="lookHome">${reading.picker(reading.readOf(s), s.name)}</span>
           <span class="act-sep" aria-hidden="true"></span>
           <div class="pop-wrap add-split">
             <button class="act" id="addDraw" aria-label="הוספת דף ${PAPER_NAME[paperOf(s)]}">${ICON.plus}<span>דף ${PAPER_NAME[paperOf(s)]}</span></button>
@@ -727,7 +729,19 @@ function lessonSheet(el, go, s, l, page, lessons) {
   // letter size, spacing and paper colour belong to the notebook, and change while she looks
   const pageBody = el.querySelector('#pageBody'), look = reading.readOf(s);
   reading.apply(pageBody, look);
-  const ctl = notebook.mount(pageBody, page, { save: st => { page.state = st; persist(); }, name: l.name, paper: paperOf(s), lang: langOf(s) });
+  // on a page with the pen, typing is one of the ways to write, beside reading and dictation up here;
+  // the "Aa" settings then sit in the pen's toolbar, where typing was
+  const typeBtn = el.querySelector('#typeMode'), lookHome = el.querySelector('#lookHome'), lookNode = lookHome.firstElementChild;
+  const showType = () => typeBtn.setAttribute('aria-pressed', draw.penTool() === 'type');
+  const placeTools = box => {
+    const slot = box.querySelector('[data-look-slot]');
+    (slot || lookHome).append(lookNode);
+    typeBtn.hidden = !slot;
+    showType();
+  };
+  typeBtn.onclick = () => draw.setTool('type');
+  const offPen = draw.onPen(showType);
+  const ctl = notebook.mount(pageBody, page, { save: st => { page.state = st; persist(); }, name: l.name, paper: paperOf(s), lang: langOf(s), onRender: placeTools });
   el.querySelector('#lessonUnit')?.addEventListener('change', async e => {
     await setTopic(s, l, e.target.value);
     el.querySelector('#lessonTopic').textContent = l.unit ? ` • ${l.unit}` : '';
@@ -792,7 +806,7 @@ function lessonSheet(el, go, s, l, page, lessons) {
     setDictContext(null);
     ctl.dispose();
     if (document.body.classList.contains('focus')) setFull(false);
-    offLeave();
+    offLeave(); offPen();
     if (t) { clearTimeout(t); write(); }
   };
 }
