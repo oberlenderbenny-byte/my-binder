@@ -939,19 +939,36 @@ body.focus .sheet-head { position: static; }
 
 /* where the page is wide enough, each tool shows its name beside its icon, in one calm row */
 @container (min-width: 860px) {
-  .page-tools .tool { flex-direction: row; gap: 5px; height: 42px; min-width: 0; padding: 0 8px; font-size: 15px; }
-  .page-tools .tgroup.pens { gap: 6px; }
+  .page-tools .tool { flex-direction: row; gap: 4px; height: 42px; min-width: 0; padding: 0 5px; font-size: 15px; }
+  .page-tools .tgroup + .tgroup { padding-inline-start: 6px; }
+  .page-tools .tgroup { gap: 2px; }
+  /* undo, redo and the calculator are known by their pictures: icon only, the name stays for VoiceOver
+     and as a tooltip, so the whole toolbar fits one row on the iPad held sideways, whatever dictionary
+     or ruler is picked */
+  .page-tools .undo, .page-tools .redo, .page-tools .calc-btn { width: 44px; }
+  .page-tools .undo span, .page-tools .redo span, .page-tools .calc-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .page-tools .tgroup.pens { gap: 4px; }
   .page-tools .tsep { margin-inline: 0; }
   .page-tools .tool svg { width: 20px; height: 20px; }
   .page-tools .tool[data-ruler], .page-tools .tool[data-width], .page-tools .tool[data-dict] { flex-wrap: nowrap; max-width: none; column-gap: 4px; }
   .page-tools .tool[data-ruler] svg:first-child, .page-tools .tool[data-dict] svg:first-child { flex-basis: auto; }
   .page-tools .tool[data-width] svg:first-child { display: none; }
   /* one width for every label ("0.5 מ״מ", "גדול מאוד"), so changing the size never moves the other tools */
-  .page-tools .tool[data-width] { font-family: var(--mono); background: var(--surface); width: 118px; justify-content: space-between; }
+  .page-tools .tool[data-width] { font-family: var(--mono); background: var(--surface); width: 114px; justify-content: space-between; }
   .page-tools .tool[data-width] .wname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .page-tools .ink { width: 26px; height: 26px; }
+  .page-tools .ink { width: 24px; height: 24px; }
   .page-tools .undo { border-inline-start: 1px solid var(--line); border-radius: 0; }
   .page-tools .redo { border-radius: 0 var(--r-md) var(--r-md) 0; }
+}
+
+/* a little narrower (a smaller window, the iPad with a side app): every tool keeps its picture, and
+   only the one in hand says its name, so the toolbar still fits one row */
+@container (min-width: 860px) and (max-width: 1059px) {
+  .page-tools [data-tool]:not([aria-pressed="true"]) span, .page-tools [data-dict] .dname,
+  .page-tools [data-ruler]:not([aria-pressed="true"]) .rname {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .page-tools [data-tool]:not([aria-pressed="true"]) { width: 40px; }
 }
 
 /* ---------- the notebook's table of contents ---------- */

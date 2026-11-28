@@ -125,7 +125,7 @@ const DICT_ICONS = {
 };
 export const toolbarHTML = (subjectPaper, { lang = 'he' } = {}) => {
   const set = SETS[subjectPaper] || SETS.lines;
-  const btn = t => `<button class="tool" data-tool="${t}">${toolSvg(TOOLS[t][1])}<span>${TOOLS[t][0]}</span></button>`;
+  const btn = t => `<button class="tool" data-tool="${t}" title="${TOOLS[t][0]}">${toolSvg(TOOLS[t][1])}<span>${TOOLS[t][0]}</span></button>`;
   const many = set.rulers.length > 1;
   return `
     <div class="page-tools" role="toolbar" aria-label="כלי כתיבה">
@@ -149,7 +149,7 @@ export const toolbarHTML = (subjectPaper, { lang = 'he' } = {}) => {
             <div class="ruler-grid">${Object.keys(DICTS).map(d => `<button role="menuitemradio" data-dpick="${d}">${rulerSvg(DICT_ICONS[d])}<span>${DICTS[d]}</span></button>`).join('')}</div>
           </div>
         </div>
-        ${set.calc ? `<button class="tool" data-calc>${ICON.calc}<span>מחשבון</span></button>` : ''}
+        ${set.calc ? `<button class="tool calc-btn" data-calc title="מחשבון">${ICON.calc}<span>מחשבון</span></button>` : ''}
         <div class="ruler-pick">
           <button class="tool" data-ruler ${many ? 'aria-haspopup="menu" aria-expanded="false"' : ''}>${toolSvg('<rect x="2" y="8" width="20" height="8" rx="1"/><path d="M6 8v3M10 8v4M14 8v3M18 8v4"/>')}<span class="rname"></span>${many ? CARET : ''}</button>
           ${many ? `<div class="ruler-menu" role="menu" aria-label="בחירת סוג סרגל" hidden>
@@ -158,8 +158,8 @@ export const toolbarHTML = (subjectPaper, { lang = 'he' } = {}) => {
           </div>` : ''}
         </div>
         ${set.extra.map(btn).join('')}
-        <button class="tool undo" data-undo>${ICON.undo}<span>ביטול</span></button>
-        <button class="tool redo" data-redo>${ICON.undo}<span>ביצוע שוב</span></button>
+        <button class="tool undo" data-undo title="ביטול">${ICON.undo}<span>ביטול</span></button>
+        <button class="tool redo" data-redo title="ביצוע שוב">${ICON.undo}<span>ביצוע שוב</span></button>
       </div>
     </div>`;
 };
