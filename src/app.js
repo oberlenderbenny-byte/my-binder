@@ -4,6 +4,7 @@ import { state, load, save } from './core/state.js';
 import { stopSpeaking, sayEl } from './core/speech.js';
 import { ICON, avatar, callMe, record, listen, stopDictation, initVoicePop } from './core/ui.js';
 import * as owl from './core/owl.js';
+import * as db from './core/db.js';
 import * as binder from './modules/binder.js';
 import * as setup from './modules/setup/setup.js';
 import * as profile from './modules/profile.js';
@@ -97,8 +98,10 @@ function shell(tab) {
     <main id="main" class="app-main" style="display:flex;flex-direction:column;gap:20px"></main>`;
 }
 
-let cleanup = null, seq = 0;
+let cleanup = null, seq = 0, updateReady = false;
+const freshStart = async () => { await db.flushAll(); location.reload(); };
 async function route() {
+  if (updateReady) return freshStart();
   const my = ++seq;
   // first run: get to know her before anything else
   // #/start is the direct link: straight into the binder, getting to know her can wait for the menu
@@ -131,11 +134,28 @@ async function route() {
   window.scrollTo({ top: 0 });
 }
 window.addEventListener('hashchange', route);
+window.addEventListener('pagehide', () => db.flushAll());
+// ask the browser to keep the binder even when space runs low (it decides on its own; no prompt)
+navigator.storage?.persist?.().catch(() => {});
+// a save that failed: a notice that stays above every page until she closes it or a save works again
+window.addEventListener('save-failed', () => {
+  if (document.getElementById('saveAlert')) return;
+  const box = document.createElement('div');
+  box.id = 'saveAlert';
+  box.className = 'save-alert';
+  box.setAttribute('role', 'alert');
+  box.innerHTML = `<p><b>השמירה לא הצליחה.</b> ייתכן שהאחסון באייפד מלא. כדאי לגבות עכשיו ולפנות מקום (תמונות, אפליקציות).</p>
+    <button class="btn primary small" data-to-backup>לגיבוי</button><button class="icon-btn" data-close aria-label="סגירה">×</button>`;
+  box.querySelector('[data-to-backup]').onclick = () => { box.remove(); go('backup'); };
+  box.querySelector('[data-close]').onclick = () => box.remove();
+  document.body.appendChild(box);
+});
+window.addEventListener('save-ok', () => document.getElementById('saveAlert')?.remove());
 // back after a long break (the iPad was asleep through the break or the evening): look at the timetable again
 const AWAY = 20 * 60e3;
 let autoOpen = true, hiddenAt = 0;
 document.addEventListener('visibilitychange', async () => {
-  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (document.hidden) { hiddenAt = Date.now(); if (updateReady) freshStart(); else db.flushAll(); return; }
   if (!hiddenAt || Date.now() - hiddenAt < AWAY) return;
   const to = await binder.fromTimetable(current());
   if (to) go(to);
@@ -198,6 +218,11 @@ if ('serviceWorker' in navigator && local) {
   if (window.caches) caches.keys().then(ks => ks.forEach(k => caches.delete(k)));
 } else if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.endsWith('claude.ai')) {
   // a new version took over (it installs a moment after opening): show it now, not on the next open
-  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => location.reload(), { once: true });
+  // not in the middle of her work, though: now if the app is in the background or on a quiet screen,
+  // otherwise on her next move to another page, after what she wrote is saved
+  if (navigator.serviceWorker.controller) navigator.serviceWorker.addEventListener('controllerchange', () => {
+    updateReady = true;
+    if (document.hidden || ['', 'login', 'start'].includes(current()) && !document.querySelector('.sheet, .page')) freshStart();
+  }, { once: true });
   navigator.serviceWorker.register('sw.js').catch(() => {});
 }

@@ -175,6 +175,12 @@ export function avatar(size) {
 }
 
 // destructive buttons ask for a second tap instead of a dialog
+// an action that creates something runs once at a time: a second tap while the first is still
+// working gets the same result instead of making a second lesson, notebook or sheet
+export const oneAtATime = fn => {
+  let running = null;
+  return (...args) => running || (running = Promise.resolve().then(() => fn(...args)).finally(() => { running = null; }));
+};
 export function twoTap(btn, question, action) {
   let armed = false;
   const label = btn.textContent;

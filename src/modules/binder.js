@@ -4,7 +4,7 @@
 
 import * as db from '../core/db.js';
 import { state, save, AVATAR_COLORS, AVATAR_INK } from '../core/state.js';
-import { ICON, esc, sayLine, fieldHTML, callMe, twoTap } from '../core/ui.js';
+import { ICON, esc, sayLine, fieldHTML, callMe, twoTap, oneAtATime } from '../core/ui.js';
 import { setTips } from '../core/owl.js';
 import { speakQueue } from '../core/speech.js';
 import * as notebook from '../items/notebook.js';
@@ -301,12 +301,12 @@ function addSubject(desk, go, subjects) {
       </section>`;
     wire();
   };
-  const add = async n => {
+  const add = oneAtATime(async n => {
     n = (n || '').trim();
     if (!n) return desk.querySelector('#newSubject').focus();
     const s = await db.put('subjects', { id: db.uid(), name: n, color: AVATAR_COLORS[subjects.length % AVATAR_COLORS.length], order: subjects.length, createdAt: Date.now() });
     go('lesson/' + (await newLesson(s)).id);
-  };
+  });
   const wire = () => {
     const input = desk.querySelector('#newSubject'), btn = desk.querySelector('#addSubject');
     desk.querySelectorAll('[data-pick]').forEach(b => b.onclick = () => { pick = b.dataset.pick; input.value = ''; draw(); });
@@ -331,11 +331,11 @@ function addSubject(desk, go, subjects) {
 
 // a new lesson goes to the top of the list. The notebook remembers it was started, so a brand-new
 // one opens straight on a ready page, but one emptied on purpose stays empty
-async function newLesson(s, lessons = []) {
+const newLesson = oneAtATime(async (s, lessons = []) => {
   const top = lessons.length ? Math.min(...lessons.map(order)) - 1 : 0;
   if (!s.started) { s.started = true; await db.put('subjects', s); }
   return db.put('lessons', { id: db.uid(), subjectId: s.id, name: `שיעור ${fmtDate(Date.now())}`, status: 'draft', order: top, createdAt: Date.now() });
-}
+});
 
 // ---------- an open notebook ----------
 async function notebookDesk(desk, go, s, lessons, tab, lessonId, subjects) {
@@ -677,15 +677,22 @@ function lessonSheet(el, go, s, l, page, lessons) {
   const persist = () => {
     if (gone) return;  // a late save (a recording that just ended) must not bring a deleted page back
     clearTimeout(t);
-    savedEl.textContent = '';
+    savedEl.textContent = 'שומרת…'; savedEl.classList.remove('bad');
     if (l.status === 'approved') { l.status = 'draft'; showStatus(); }
-    t = setTimeout(async () => {
-      t = null;
-      page.updatedAt = Date.now();
-      await db.put('items', page);
-      await db.put('lessons', l);
-      savedEl.textContent = 'נשמר';
-    }, 600);
+    t = setTimeout(write, 600);
+  };
+  const offLeave = db.onLeave(() => { if (t) { clearTimeout(t); return write(); } });
+  // the page and its lesson are written together; she sees whether it worked
+  const write = async () => {
+    t = null;
+    page.updatedAt = Date.now();
+    try {
+      await db.replaceSome({ items: [page], lessons: [l] });
+      if (savedEl.isConnected) savedEl.textContent = 'נשמר';
+      window.dispatchEvent(new Event('save-ok'));
+    } catch (e) {
+      if (savedEl.isConnected) { savedEl.textContent = 'בעיה בשמירה'; savedEl.classList.add('bad'); }
+    }
   };
 
   // letter size, spacing and paper colour belong to the notebook, and change while she looks
@@ -752,6 +759,7 @@ function lessonSheet(el, go, s, l, page, lessons) {
     setDictContext(null);
     ctl.dispose();
     if (document.body.classList.contains('focus')) setFull(false);
-    if (t) { clearTimeout(t); page.updatedAt = Date.now(); db.put('items', page); db.put('lessons', l); }
+    offLeave();
+    if (t) { clearTimeout(t); write(); }
   };
 }

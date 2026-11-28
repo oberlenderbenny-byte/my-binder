@@ -18,19 +18,34 @@ async function pack() {
 }
 const counts = d => `${d.subjects.length} מחברות · ${d.lessons.length} שיעורים`;
 
+// the whole file is checked before anything here is touched: every row must have its id. Lessons
+// whose notebook is gone, and pages whose lesson is gone (left by an interrupted delete), are dropped.
 function check(d) {
   if (!d || d.app !== APP || !STORES.every(s => Array.isArray(d[s]))) throw new Error('not ours');
+  const ok = r => r && typeof r === 'object' && typeof r.id === 'string' && r.id;
+  if (!STORES.every(s => d[s].every(ok))) throw new Error('broken');
+  const subjects = new Set(d.subjects.map(x => x.id));
+  d.lessons = d.lessons.filter(l => subjects.has(l.subjectId));
+  const lessons = new Set(d.lessons.map(x => x.id));
+  d.items = d.items.filter(it => lessons.has(it.lessonId) || subjects.has(it.subjectId));
   return d;
 }
 
 async function restore(d) {
-  for (const s of STORES) { await db.clear(s); for (const v of d[s]) await db.put(s, v); }
+  await db.replaceAll(Object.fromEntries(STORES.map(s => [s, d[s]])));
   for (const k of ['prefs', 'profile', 'setup', 'timetable']) if (d.state && d.state[k]) Object.assign(state[k], d.state[k]);
   save();
 }
 
 export async function render(main, { go }) {
   const now = await pack(), last = state.prefs.lastBackup;
+  // how much room the binder takes on the iPad, and whether the browser promised to keep it
+  let room = '';
+  try {
+    const est = await navigator.storage?.estimate?.(), kept = await navigator.storage?.persisted?.();
+    if (est?.quota) room = `הקלסר תופס ${mb(est.usage || 0)} באייפד${est.usage / est.quota > 0.8 ? ' — כמעט אין מקום פנוי, כדאי לגבות ולפנות מקום' : ''}.`
+      + (kept === false ? ' כדי שהדפדפן לא ימחק אותו, כדאי לפתוח את Owlik מהאייקון במסך הבית.' : '');
+  } catch (e) {}
   main.innerHTML = frame('backup', `
     ${head('גיבוי והעברה לאייפד אחר', 'כל המחברות, הדפים, התמונות וההגדרות נשמרים בקובץ אחד. שומרים אותו בקבצים או ב-iCloud, או שולחים ב-AirDrop.')}
 
@@ -41,6 +56,7 @@ export async function render(main, { go }) {
           <p class="set-sub" id="backupStatus">${last ? `נשמר ב-${fmt(last)} · ` : 'עכשיו בקלסר: '}${counts(now)}</p></span></span>
         <button class="btn primary" id="saveBackup">${ICON.down}<span>גיבוי עכשיו</span></button>
       </div>
+      ${room ? `<p class="set-sub">${room}</p>` : ''}
       <p class="saved" id="backupMsg" aria-live="polite"></p>
       <label class="set-opt check ${state.prefs.backupNag ? 'on' : ''}"><span class="set-opt-main"><span><b>תזכורת לגבות פעם בשבוע</b><span class="set-note">נקודה קטנה בתפריט ההגדרות כשעבר שבוע מהגיבוי האחרון</span></span></span>
         <input type="checkbox" id="nag" ${state.prefs.backupNag ? 'checked' : ''}></label>
@@ -105,14 +121,15 @@ export async function render(main, { go }) {
     input.value = '';
     if (!f) return;
     try { incoming = check(JSON.parse(await f.text())); }
-    catch (e) { msg.textContent = 'זה לא קובץ גיבוי של הקלסר.'; card.hidden = true; return; }
+    catch (e) { msg.textContent = e.message === 'broken' ? 'קובץ הגיבוי פגום, ולכן לא שחזרתי ממנו. הקלסר נשאר כמו שהיה.' : 'זה לא קובץ גיבוי של הקלסר.'; card.hidden = true; return; }
     msg.textContent = '';
     main.querySelector('#restoreWhat').textContent =
       `בקובץ מ-${fmt(incoming.savedAt)}: ${counts(incoming)}. מה שיש כאן עכשיו (${counts(now)}) יוחלף בו.`;
     card.hidden = false;
   };
   twoTap(main.querySelector('#doRestore'), 'בטוח? לחיצה נוספת מחליפה', async () => {
-    await restore(incoming);
+    try { await restore(incoming); }
+    catch (e) { msg.textContent = 'השחזור לא הצליח, ולא השתנה כלום בקלסר. אולי אין מספיק מקום באייפד.'; card.hidden = true; return; }
     location.hash = '#/';
     location.reload();
   });

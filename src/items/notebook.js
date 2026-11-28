@@ -196,6 +196,7 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he' 
     });
     // deleting from the tab asks once more, like the delete button under the page
     const removePage = b => {
+      draw.forget(b);
       const i = s.blocks.indexOf(b);
       if (b.id === active) active = (s.blocks[i + 1] || s.blocks[i - 1])?.id;
       s.blocks = s.blocks.filter(x => x !== b); save(s); render();

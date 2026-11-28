@@ -6,7 +6,7 @@
 // Positions are fractions of the page's width, so everything stays in place at any size.
 
 import { esc } from '../core/ui.js';
-import { onPen, penTool, penStroke, remember, eraserCursor } from './draw.js';
+import { onPen, penTool, penStroke, remember, eraserCursor, penSeen } from './draw.js';
 import { readText } from '../core/ocr.js';
 
 const MAX = 1800;            // longest side kept, in pixels: sharp enough to read, small enough to store
@@ -92,7 +92,7 @@ export function mount(box, b, { save, name, lang = 'he', onRead = null }) {
   const cv = stage.querySelector('canvas'), ctx = cv.getContext('2d');
   const layer = stage.querySelector('.scan-marks');
   const hint = box.querySelector('.scan-hint');
-  let mode = 'view', w = 0, live = null, sawPen = false, rec = null, playing = null;
+  let mode = 'view', w = 0, live = null, rec = null, playing = null;
 
   const erasing = () => mode === 'pen' && penTool() === 'eraser';
   const setMode = m => {
@@ -152,11 +152,13 @@ export function mount(box, b, { save, name, lang = 'he', onRead = null }) {
   const grow = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
   const remove = m => { b.marks = b.marks.filter(x => x !== m); renderMarks(); redraw(); save(); };
   // the toolbar's undo takes back what was added here too
-  const added = st => remember(() => {
-    if (st.kind) b.marks = b.marks.filter(x => x !== st); else b.strokes = b.strokes.filter(x => x !== st);
-    if (box.isConnected) { renderMarks(); redraw(); }
-    save();
-  });
+  const added = st => {
+    const show = () => { if (box.isConnected) { renderMarks(); redraw(); } save(); };
+    remember(
+      () => { if (st.kind) b.marks = b.marks.filter(x => x !== st); else b.strokes = b.strokes.filter(x => x !== st); show(); },
+      () => { if (st.kind) b.marks.push(st); else b.strokes.push(st); show(); },
+      b);
+  };
   const renderMarks = () => {
     layer.innerHTML = b.marks.map(markHTML).join('');
     layer.querySelectorAll('[data-mark]').forEach(el => {
@@ -215,9 +217,10 @@ export function mount(box, b, { save, name, lang = 'he', onRead = null }) {
   const at = e => { const r = cv.getBoundingClientRect(); return [+((e.clientX - r.left) / w).toFixed(4), +((e.clientY - r.top) / w).toFixed(4)]; };
   cv.addEventListener('pointerdown', e => {
     let how = mode;
-    if (e.pointerType === 'pen') { sawPen = true; if (how === 'view') how = 'pen'; }  // the Apple Pencil always writes
+    const who = penSeen(e);
+    if (who === 'pen') { if (how === 'view') how = 'pen'; }  // the Apple Pencil always writes
     else if (how === 'view') return;
-    else if (e.pointerType === 'touch' && sawPen && how === 'pen') return;  // the palm
+    else if (who === 'palm' && how === 'pen') return;  // a hand on the page
     e.preventDefault();
     const [x, y] = at(e);
     if (how === 'text') {

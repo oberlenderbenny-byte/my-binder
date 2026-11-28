@@ -15,6 +15,8 @@ export const state = {
     level: null, size: 1, space: 'normal', en: true, voice: true, pen: true,
     // parents and backup
     parentEmail: '', friday: false, sentAt: null, backupNag: true,
+    // an Apple Pencil was used on this iPad: from then on a resting palm never draws, on any page
+    pencil: false,
   },
   profile: { name: '', nick: '', color: AVATAR_COLORS[0], photo: null, skipped: false, pin: null, look: null, accent: 'indigo' },
   setup: { answers: {}, idx: 0, done: {}, doneAt: {}, stuck: {}, t0: null },
@@ -44,6 +46,8 @@ export function load() {
   if (!AVATAR_COLORS.includes(state.profile.color)) state.profile.color = AVATAR_COLORS[0];
 }
 
+// a failed save (storage full, private browsing) is reported to the app, which tells her
 export function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
+  try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
+  catch (e) { window.dispatchEvent(new CustomEvent('save-failed', { detail: e })); return false; }
 }

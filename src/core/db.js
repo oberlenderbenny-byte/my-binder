@@ -23,12 +23,30 @@ function open() {
   return dbp;
 }
 
+// a write that fails (the iPad's storage is full, most often) aborts its transaction: it is reported
+// to the app, which tells her, instead of the save quietly never finishing
+const failed = err => { window.dispatchEvent(new CustomEvent('save-failed', { detail: err })); return err; };
 const run = (store, mode, fn) => open().then(db => new Promise((resolve, reject) => {
   const tx = db.transaction(store, mode);
   const req = fn(tx.objectStore(store));
   tx.oncomplete = () => resolve(req && req.result);
-  tx.onerror = () => reject(tx.error);
+  tx.onerror = () => {};  // the abort below reports it
+  tx.onabort = () => reject(mode === 'readwrite' ? failed(tx.error) : tx.error);
 }));
+// several stores in one transaction: everything in it is written, or nothing is
+const together = (stores, fn) => open().then(db => new Promise((resolve, reject) => {
+  const tx = db.transaction(stores, 'readwrite');
+  try { fn(name => tx.objectStore(name)); } catch (e) { tx.abort(); return reject(e); }
+  tx.oncomplete = () => resolve();
+  tx.onerror = () => {};
+  tx.onabort = () => reject(failed(tx.error));
+}));
+
+// pages with a save still waiting register here; the app runs them when it goes to the background
+// (another app, the iPad sleeping, Safari closing), so the last stroke is never lost
+const leaving = new Set();
+export const onLeave = fn => { leaving.add(fn); return () => leaving.delete(fn); };
+export const flushAll = () => Promise.all([...leaving].map(fn => { try { return Promise.resolve(fn()).catch(() => {}); } catch (e) { return null; } }));
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
@@ -39,13 +57,26 @@ export const all = (store) => run(store, 'readonly', s => s.getAll());
 export const clear = (store) => run(store, 'readwrite', s => s.clear());
 export const byIndex = (store, index, key) => run(store, 'readonly', s => s.index(index).getAll(key));
 
-// deleting a parent removes everything under it
+// deleting a parent removes everything under it, in one go so nothing is left behind half-deleted
 export async function deleteLesson(id) {
-  for (const it of await byIndex('items', 'lessonId', id)) await del('items', it.id);
-  await del('lessons', id);
+  const items = await byIndex('items', 'lessonId', id);
+  await together(['lessons', 'items'], st => { items.forEach(it => st('items').delete(it.id)); st('lessons').delete(id); });
 }
 export async function deleteSubject(id) {
-  for (const l of await byIndex('lessons', 'subjectId', id)) await deleteLesson(l.id);
-  for (const it of await all('items')) if (it.subjectId === id) await del('items', it.id);  // its homework and practice sheets
-  await del('subjects', id);
+  const lessons = await byIndex('lessons', 'subjectId', id), ids = new Set(lessons.map(l => l.id));
+  // its lessons' pages, and its homework and practice sheets
+  const items = (await all('items')).filter(it => ids.has(it.lessonId) || it.subjectId === id);
+  await together(['subjects', 'lessons', 'items'], st => {
+    items.forEach(it => st('items').delete(it.id));
+    lessons.forEach(l => st('lessons').delete(l.id));
+    st('subjects').delete(id);
+  });
 }
+// a few rows in several stores, written together (a lesson and its page)
+export const replaceSome = data => together(Object.keys(data), st => {
+  for (const [name, rows] of Object.entries(data)) rows.forEach(r => st(name).put(r));
+});
+// a backup replaces the whole binder in one transaction: if anything in it fails, the binder stays as it was
+export const replaceAll = data => together(Object.keys(data), st => {
+  for (const [name, rows] of Object.entries(data)) { st(name).clear(); rows.forEach(r => st(name).put(r)); }
+});

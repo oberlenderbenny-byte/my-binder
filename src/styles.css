@@ -910,7 +910,8 @@ body.focus .sheet-head { position: static; }
   .page-tools .tool[data-width] svg:first-child { display: none; }
   .page-tools .tool[data-width] { font-family: var(--mono); background: var(--surface); }
   .page-tools .ink { width: 26px; height: 26px; }
-  .page-tools .undo { border-inline-start: 1px solid var(--line); border-radius: 0 var(--r-md) var(--r-md) 0; }
+  .page-tools .undo { border-inline-start: 1px solid var(--line); border-radius: 0; }
+  .page-tools .redo { border-radius: 0 var(--r-md) var(--r-md) 0; }
 }
 
 /* ---------- the notebook's table of contents ---------- */
@@ -1491,3 +1492,16 @@ body.focus .nb-row, body.focus .nb-sub { display: none !important; }
   .syl-row { flex-wrap: wrap; }
   .syl-name { flex-basis: calc(100% - 40px); }
 }
+
+/* ---------- a save that failed ---------- */
+.save-alert {
+  position: fixed; z-index: 90; left: 50%; bottom: 16px; transform: translateX(-50%); width: min(720px, calc(100vw - 32px));
+  display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: var(--r-lg);
+  background: #4C0519; color: #FFE4E6; border: 1px solid var(--must); box-shadow: 0 12px 30px rgba(0, 0, 0, .5);
+}
+.save-alert p { flex: 1; margin: 0; font-size: 17px; line-height: 1.5; }
+.save-alert .icon-btn { color: #FFE4E6; font-size: 24px; }
+.saved.bad { color: var(--must); font-weight: 700; }
+
+/* redo is undo's arrow, mirrored */
+.tool.redo svg { transform: scaleX(-1); }

@@ -3,7 +3,7 @@
 // from her approved lessons need a language model (core/ai.js) and wait for one.
 
 import * as db from '../core/db.js';
-import { ICON, esc } from '../core/ui.js';
+import { ICON, esc, oneAtATime } from '../core/ui.js';
 import { speakQueue } from '../core/speech.js';
 import { setTips } from '../core/owl.js';
 import * as ai from '../core/ai.js';
@@ -101,7 +101,7 @@ export async function view(desk, go, s, { subjIco }) {
   };
 
   // the exam becomes a practice sheet like the teacher's, one question at a time
-  const save = async () => {
+  const save = oneAtATime(async () => {
     if (made) return made;
     const now = Date.now(), d = new Date(now).toLocaleDateString('he-IL', { day: 'numeric', month: 'long' });
     made = await db.put('items', {
@@ -110,7 +110,7 @@ export async function view(desk, go, s, { subjIco }) {
       status: 'open', at: 0, createdAt: now, updatedAt: now,
     });
     return made;
-  };
+  });
 
   const wire = () => {
     const $ = x => desk.querySelector(x);

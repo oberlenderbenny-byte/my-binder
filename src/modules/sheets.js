@@ -7,7 +7,7 @@
 // Checking an answer opens check.js; a sample exam is built in examgen.js.
 
 import * as db from '../core/db.js';
-import { ICON, esc, sayLine, record, listen } from '../core/ui.js';
+import { ICON, esc, sayLine, record, listen, oneAtATime } from '../core/ui.js';
 import { speakQueue } from '../core/speech.js';
 import { setTips } from '../core/owl.js';
 import { importImage } from '../items/scan.js';
@@ -26,14 +26,14 @@ const answered = sh => sh.questions.filter(q => q.a.trim()).length;
 export const sheetsOf = async (subjectId, kind) =>
   (await db.all('items')).filter(i => i.type === 'sheet' && i.subjectId === subjectId && i.kind === kind).sort((a, b) => b.createdAt - a.createdAt);
 
-export async function create(s, kind, { fromLesson = null, title = '', image = null, questions = null } = {}) {
+export const create = oneAtATime(async (s, kind, { fromLesson = null, title = '', image = null, questions = null } = {}) => {
   const now = Date.now();
   return db.put('items', {
     id: db.uid(), type: 'sheet', kind, subjectId: s.id, fromLesson: fromLesson && fromLesson.id,
     title: title || `${KIND[kind].one} ${new Date(now).toLocaleDateString('he-IL', { day: 'numeric', month: 'long' })}`,
     image, questions: questions || [{ id: qid(), q: '', a: '' }], status: 'open', at: 0, createdAt: now, updatedAt: now,
   });
-}
+});
 
 // the teacher's sheet: numbered lines start new questions ("1." "2)" "א."); otherwise each paragraph is one
 export function splitQuestions(text) {
@@ -87,10 +87,9 @@ export async function view(desk, go, s, id, { subjIco, lang }) {
   const exam = sh.kind === 'exam';
   let one = exam;  // practice for an exam goes one question at a time; homework shows them all
   let t = null;
-  const persist = () => {
-    clearTimeout(t);
-    t = setTimeout(() => { t = null; sh.updatedAt = Date.now(); db.put('items', sh); }, 500);
-  };
+  const write = () => { clearTimeout(t); t = null; sh.updatedAt = Date.now(); return db.put('items', sh).catch(() => {}); };
+  const persist = () => { clearTimeout(t); t = setTimeout(write, 500); };
+  const offLeave = db.onLeave(() => t && write());
   setTips(exam
     ? ['עונים על שאלה אחת בכל פעם. אפשר לשמוע את השאלה ולהכתיב את התשובה.']
     : ['אפשר להקליד, להכתיב, או לכתוב בעט של האייפד ישר בתוך שדה התשובה.', 'הכל נשמר לבד.']);
@@ -220,7 +219,7 @@ export async function view(desk, go, s, id, { subjIco, lang }) {
     }
   };
   render();
-  return () => { if (t) { clearTimeout(t); sh.updatedAt = Date.now(); db.put('items', sh); } };
+  return () => { offLeave(); if (t) write(); };
 }
 
 // ---------- the two tabs ----------

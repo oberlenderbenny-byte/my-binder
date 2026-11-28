@@ -12,6 +12,7 @@
 // drawing stay together when the page is shown larger (full screen) or smaller (iPad portrait).
 
 import { ICON, esc } from '../core/ui.js';
+import { state, save as saveState } from '../core/state.js';
 import { toggleCalc, calcOpen } from '../core/calc.js';
 import { toggleDict, dictOpen, dictMode, setDictMode, DICTS } from '../core/dict.js';
 
@@ -68,15 +69,25 @@ const rulerSvg = d => `<svg viewBox="0 0 64 40" fill="none" stroke="currentColor
 // one pen for the lesson, one undo list across its pages
 const pen = { tool: 'type', ruler: 'ruler', c: INKS[0], wi: 1 };
 const sheets = new Set();
-const history = [];
+const history = [], redos = [];  // each step: { b, undo, redo }, b being the page it changed
 const redrawers = new Map();  // page → its current redraw, so undo still works after the page is redrawn
 let toolbar = null;
-export const resetHistory = () => { history.length = 0; };
+export const resetHistory = () => { history.length = 0; redos.length = 0; };
+// a new step clears what could be done again, as in any editor
+const record = step => { history.push(step); redos.length = 0; markToolbar(); };
+// a page that was deleted takes its steps with it, so undo never spends a tap on it
+export const forget = b => { for (const list of [history, redos]) for (let i = list.length - 1; i >= 0; i--) if (list[i].b === b) list.splice(i, 1); markToolbar(); };
 const markAll = () => { markToolbar(); sheets.forEach(f => f()); };
 let onWhite = false;
 let inkMap = null;  // on a light paper the strokes are drawn in their dark twins
 
 // ---------- for the scanned page, which writes with the same pen ----------
+// once the Pencil has written on this iPad, only the Pencil draws: a hand resting on the page,
+// even before the first stroke on a new page, is ignored. Remembered across pages and days.
+export function penSeen(e) {
+  if (e.pointerType === 'pen') { if (!state.prefs.pencil) { state.prefs.pencil = true; saveState(); } return 'pen'; }
+  return e.pointerType === 'touch' && state.prefs.pencil ? 'palm' : '';
+}
 export const onPen = fn => { sheets.add(fn); return () => sheets.delete(fn); };
 export const penTool = () => pen.tool;
 // with the eraser in hand the pointer becomes the eraser: a ring as wide as what it will rub out
@@ -86,7 +97,7 @@ export function eraserCursor(pagePx) {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${d + 4}" height="${d + 4}"><circle cx="${r + 2}" cy="${r + 2}" r="${r}" fill="rgba(255,255,255,.25)" stroke="#111827" stroke-width="2"/><circle cx="${r + 2}" cy="${r + 2}" r="${Math.max(1, r - 2)}" fill="none" stroke="#fff" stroke-width="1.5"/></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${r + 2} ${r + 2}, cell`;
 }
-export const remember = fn => { history.push({ fn }); markToolbar(); };
+export const remember = (undo, redo, b) => record({ undo, redo, b });
 // what a freehand stroke on white paper looks like with the pen as it is now
 export const penStroke = () => {
   const tool = ['pencil', 'marker', 'eraser'].includes(pen.tool) ? pen.tool : 'pencil';
@@ -139,6 +150,7 @@ export const toolbarHTML = (subjectPaper, { lang = 'he' } = {}) => {
         </div>
         ${set.extra.map(btn).join('')}
         <button class="tool undo" data-undo>${ICON.undo}<span>ביטול</span></button>
+        <button class="tool redo" data-redo>${ICON.undo}<span>ביצוע שוב</span></button>
       </div>
     </div>`;
 };
@@ -175,6 +187,7 @@ function markToolbar() {
   rb.setAttribute('aria-pressed', isRuler(pen.tool));
   rb.querySelector('.rname').textContent = { ruler: 'סרגל', rtri: 'ישר זווית' }[pen.ruler] || RULERS[pen.ruler][0];
   toolbar.querySelector('[data-undo]').disabled = !history.length;
+  toolbar.querySelector('[data-redo]').disabled = !redos.length;
 }
 // a toolbar button with a menu under it: tap does what the button decides (given a way to open the
 // menu), a long press always opens it, a tap outside closes it. Returns open(on).
@@ -202,7 +215,8 @@ export function bindToolbar(el, subjectPaper) {
   if (![...set.write, ...set.rulers, ...set.extra].includes(pen.tool)) pen.tool = 'type';
   el.querySelectorAll('[data-tool]').forEach(x => x.onclick = () => { pen.tool = x.dataset.tool; markAll(); });
   el.querySelectorAll('[data-ink]').forEach(x => x.onclick = () => { pen.c = x.dataset.ink; if (pen.tool === 'type' || pen.tool === 'eraser') pen.tool = 'pencil'; markAll(); });
-  el.querySelector('[data-undo]').onclick = () => { const undo = history.pop(); if (undo) undo.fn(); markToolbar(); };
+  el.querySelector('[data-undo]').onclick = () => { const st = history.pop(); if (st) { st.undo(); redos.push(st); } markToolbar(); };
+  el.querySelector('[data-redo]').onclick = () => { const st = redos.pop(); if (st) { st.redo(); history.push(st); } markToolbar(); };
   const calc = el.querySelector('[data-calc]');
   if (calc) { calc.setAttribute('aria-pressed', calcOpen()); calc.onclick = () => toggleCalc(); }
 
@@ -339,7 +353,7 @@ export function mount(box, b, { save }) {
   const wrap = box.querySelector('.draw-wrap');
   const cv = wrap.querySelector('canvas'), ctx = cv.getContext('2d');
   const ta = wrap.querySelector('textarea');
-  let w = 0, h = 0, live = null, arm = null, sawPen = false;
+  let w = 0, h = 0, live = null, arm = null;
 
   const snapOn = () => b.paper === 'grid';
   // the page grows with the text: there is always a free line or two at the bottom
@@ -396,10 +410,15 @@ export function mount(box, b, { save }) {
   const hint = box.querySelector('.draw-hint');
   const mark = () => { wrap.dataset.active = pen.tool; cv.style.cursor = pen.tool === 'eraser' ? eraserCursor(w) : ''; if (hint) hint.textContent = HINTS[pen.tool]; if (pen.tool !== 'protractor' && arm) { arm = null; redraw(); } };
   sheets.add(mark);
-  const commit = st => {
+  // a new stroke, maybe in place of an old one (a page has one set of axes)
+  const commit = (st, old) => {
     b.strokes.push(st);
-    history.push({ b, fn: () => { b.strokes = b.strokes.filter(x => x !== st); redrawers.get(b)?.(); save(); } });
-    markToolbar();
+    const show = () => { redrawers.get(b)?.(); save(); };
+    record({
+      b,
+      undo: () => { b.strokes = b.strokes.filter(x => x !== st); if (old) b.strokes.push(old); show(); },
+      redo: () => { b.strokes = b.strokes.filter(x => x !== old); b.strokes.push(st); show(); },
+    });
     save();
   };
 
@@ -407,16 +426,17 @@ export function mount(box, b, { save }) {
   const at = e => { const r = cv.getBoundingClientRect(), s = r.width || w || 1; return [+((e.clientX - r.left) / s).toFixed(4), +((e.clientY - r.top) / s).toFixed(4)]; };
   wrap.addEventListener('pointerdown', e => {
     let tool = pen.tool;
-    if (e.pointerType === 'pen') { sawPen = true; if (tool === 'type') tool = 'pencil'; }  // the pencil always writes
-    else if (tool === 'type') return;                                                    // a finger or mouse types
-    else if (e.pointerType === 'touch' && sawPen) return;                                // the palm, while the pen is in use
+    const who = penSeen(e);
+    if (who === 'pen') { if (tool === 'type') tool = 'pencil'; }  // the pencil always writes
+    else if (tool === 'type') return;                             // a finger or mouse types
+    else if (who === 'palm') return;                              // a hand on the page
     e.preventDefault();
     const p = at(e), t = Date.now();
     if (tool === 'axes') {
       const old = b.strokes.find(st => st.kind === 'axes');  // one set of axes per page
       if (old) b.strokes = b.strokes.filter(st => st !== old);
       const [x, y] = snap(p);
-      commit({ t, kind: 'axes', x, y });
+      commit({ t, kind: 'axes', x, y }, old);
       redraw();
       return;
     }
@@ -471,7 +491,14 @@ export function mount(box, b, { save }) {
 
   return {
     taller: () => { b.ratio = +(b.ratio + 0.4).toFixed(2); redraw(); save(); },
-    clear: () => { b.strokes = []; redraw(); save(); },
+    // clearing is a step like any other: undo brings the drawing back
+    clear: () => {
+      const was = b.strokes;
+      if (!was.length) return;
+      const set = list => { b.strokes = list; redrawers.get(b)?.(); save(); };
+      set([]);
+      record({ b, undo: () => set(was), redo: () => set([]) });
+    },
     dispose: () => {
       ro.disconnect(); sheets.delete(mark);
       if (redrawers.get(b) === redraw) redrawers.delete(b);

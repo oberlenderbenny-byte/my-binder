@@ -46,7 +46,9 @@ export async function view(desk, go, s, sheetId, qId, { subjIco }) {
   const hints = await notebookHints(s, q);
   let shown = Math.min(1, hints.length), t = null;
   setTips(['מסתכלים על הרמזים אחד אחד, ומתקנים את התשובה אם צריך.', 'הרמזים באים מהמחברת שלך: מהמילון ומהשיעורים.']);
-  const save = () => { clearTimeout(t); t = setTimeout(() => { t = null; sh.updatedAt = Date.now(); db.put('items', sh); }, 400); };
+  const write = () => { clearTimeout(t); t = null; sh.updatedAt = Date.now(); return db.put('items', sh).catch(() => {}); };
+  const save = () => { clearTimeout(t); t = setTimeout(write, 400); };
+  const offLeave = db.onLeave(() => t && write());
   const back = () => go('sheet/' + sh.id);
   const exam = sh.kind === 'exam';
 
@@ -149,5 +151,5 @@ export async function view(desk, go, s, sheetId, qId, { subjIco }) {
     { text: 'התשובה שלך: ' + (q.a || 'עוד אין תשובה'), el: desk.querySelector('.a-show') },
     ...hints.slice(0, shown).map((h, n) => ({ text: `רמז ${n + 1}. ${h.items.join('. ')}`, el: desk.querySelectorAll('.hint')[n] })),
   ]);
-  return () => { if (t) { clearTimeout(t); db.put('items', sh); } };
+  return () => { offLeave(); if (t) write(); };
 }
