@@ -89,7 +89,7 @@ button { font: inherit; color: inherit; }
 }
 .owl svg { width: 28px; height: 28px; }
 .owl[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
-.owl.has-news { border: 3px solid #FBBF24; box-shadow: 0 0 0 5px rgba(251, 191, 36, .25); }
+.owl.has-news { border: 2px solid #FBBF24; box-shadow: 0 0 0 2px rgba(251, 191, 36, .15); }
 .owl-panel {
   background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
   padding: 18px 20px; display: flex; flex-direction: column; gap: 14px;
