@@ -99,7 +99,7 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he' 
     if (!s.blocks.some(b => b.id === active)) active = s.blocks[0]?.id;
     scanCtl = null;
     const open = s.blocks.find(b => b.id === active);
-    draw.setWhitePaper(open?.type === 'scan');
+    draw.setWhitePaper(open?.type === 'scan' || !!el.dataset.paperTint);
     el.innerHTML = `
       ${s.blocks.some(b => b.type === 'draw' || b.type === 'scan') ? draw.toolbarHTML(paper, { lang }) : ''}
       ${tabs()}
@@ -210,6 +210,8 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he' 
     getState: () => s,
     setState: next => { s = structuredClone(next); render(); },
     dictate, addDrawing, addScan,
+    // the reading settings changed (size, spacing, paper colour)
+    restyle: () => { draw.setWhitePaper(s.blocks.find(b => b.id === active)?.type === 'scan' || !!el.dataset.paperTint); draw.redrawAll(); },
     dispose: () => { observers.splice(0).forEach(o => o.disconnect()); disposers.splice(0).forEach(f => f()); draw.setWhitePaper(false); },
     readAloud: () => speakQueue([...el.querySelectorAll('textarea')]
       .filter(t => t.value.trim()).map(t => ({ text: t.value.trim(), el: t }))),

@@ -36,6 +36,7 @@ export const get = (store, id) => run(store, 'readonly', s => s.get(id));
 export const put = (store, value) => run(store, 'readwrite', s => s.put(value)).then(() => value);
 export const del = (store, id) => run(store, 'readwrite', s => s.delete(id));
 export const all = (store) => run(store, 'readonly', s => s.getAll());
+export const clear = (store) => run(store, 'readwrite', s => s.clear());
 export const byIndex = (store, index, key) => run(store, 'readonly', s => s.index(index).getAll(key));
 
 // deleting a parent removes everything under it

@@ -9,6 +9,7 @@ import * as setup from './modules/setup/setup.js';
 import * as profile from './modules/profile.js';
 import * as parent from './modules/parent.js';
 import * as exam from './modules/exam.js';
+import * as backup from './modules/backup.js';
 
 load();
 document.documentElement.lang = 'he';
@@ -27,6 +28,7 @@ const ROUTES = [
   ['setup/q', 'setup', setup.question],
   ['setup/results', 'setup', setup.results],
   ['parent', 'setup', parent.render],
+  ['backup', 'setup', backup.render],
   ['profile', null, profile.render],
   ['profile/first', null, profile.render],
 ];
@@ -66,6 +68,7 @@ function shell(tab) {
             <button role="menuitem" data-go="setup">${ICON.sliders}<span>הגדרות האייפד ושאלון התאמה</span></button>
             <button role="menuitem" data-go="profile">${ICON.person}<span>השם, התמונה והצבע שלי</span></button>
             <button role="menuitem" data-go="parent">${ICON.books}<span>סיכום להורים</span></button>
+            <button role="menuitem" data-go="backup">${ICON.down}<span>גיבוי והעברה לאייפד אחר</span></button>
           </div>
         </div>
         ${tab !== 'binder' ? `<button class="btn soft back-binder" data-go="">${ICON.binder}<span>חזרה לקלסר</span></button>` : ''}

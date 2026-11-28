@@ -8,6 +8,7 @@ import { ICON, esc, sayLine, fieldHTML, callMe, twoTap } from '../core/ui.js';
 import { setTips } from '../core/owl.js';
 import { speakQueue } from '../core/speech.js';
 import * as notebook from '../items/notebook.js';
+import * as reading from '../core/reading.js';
 
 // maths-like subjects write on squared paper; the rest on lined paper
 const SQUARED = /מתמטיק|חשבון|גאומטר|גיאומטר|הנדס|פיזיק|כימי|סטטיסטיק/;
@@ -247,7 +248,7 @@ async function lessonsTab(body, go, s, lessons, lessonId) {
 
   const closed = !editing.lessons && state.prefs.pages === 'closed';
   const card = l => {
-    return `<button class="lcard" data-lesson="${l.id}" aria-current="${cur && cur.id === l.id}">
+    return `<button class="lcard" data-lesson="${l.id}" aria-current="${cur && cur.id === l.id}" title="${esc(l.name)}">
       <span class="top"><span class="t">${esc(l.name)}</span><span class="d">${shortDate(l.createdAt)}</span></span>
       <span class="bottom"><span>${contents(l)}</span>${statusBadge(l)}</span>
     </button>`;
@@ -267,7 +268,7 @@ async function lessonsTab(body, go, s, lessons, lessonId) {
     <div class="lessons-layout${closed ? ' pages-closed' : ''}">
       <section class="lesson-side" aria-label="דפי שיעור">
         <div class="list-head">
-          <h3>דפי שיעור אחרונים</h3>${lessons.length ? `<span class="badge-num">${lessons.length}</span>` : ''}
+          <h3>דפי השיעור</h3>${lessons.length ? `<span class="badge-num">${lessons.length}</span>` : ''}
           <span class="grow"></span>
           ${lessons.length ? `<button class="icon-btn" id="editPages" ${closed ? 'hidden' : ''} aria-pressed="${editing.lessons}" aria-label="${editing.lessons ? 'סיום עריכה' : 'עריכת הדפים'}">${editing.lessons ? ICON.check : ICON.edit}</button>` : ''}
           ${lessons.length && !editing.lessons ? `<button class="icon-btn" id="pagesToggle" aria-expanded="${!closed}" aria-label="${closed ? 'הצגת הדפים' : 'צמצום הדפים'}" title="${closed ? 'הצגת הדפים' : 'צמצום הדפים'}">${ICON.sidebar}</button>` : ''}
@@ -322,10 +323,10 @@ async function lessonsTab(body, go, s, lessons, lessonId) {
   // a lesson keeps its writing in one notebook page
   let page = pagesOf(cur.id)[0];
   if (!page) page = await db.put('items', { id: db.uid(), lessonId: cur.id, type: 'notebook', title: cur.name, state: notebook.create(paperOf(s)), createdAt: Date.now(), updatedAt: Date.now() });
-  return lessonSheet(sheetEl, go, s, cur, page, body.querySelector(`[data-lesson="${cur.id}"]`), () => toggle && setPages(false));
+  return lessonSheet(sheetEl, go, s, cur, page, body.querySelector(`[data-lesson="${cur.id}"]`));
 }
 
-function lessonSheet(el, go, s, l, page, card, foldPages) {
+function lessonSheet(el, go, s, l, page, card) {
   el.innerHTML = `
     <article class="sheet" aria-label="${esc(l.name)}">
       <header class="sheet-head">
@@ -345,6 +346,7 @@ function lessonSheet(el, go, s, l, page, card, foldPages) {
           <div class="pill-group" role="group" aria-label="סידור">
             <button class="pill" disabled>${ICON.sparkle}<span>סדר וארגן</span>${soon}</button>
           </div>
+          ${reading.picker(reading.readOf(s), s.name)}
           <button class="icon-btn" id="full" aria-pressed="false"></button>
         </div>
       </header>
@@ -395,12 +397,10 @@ function lessonSheet(el, go, s, l, page, card, foldPages) {
   document.addEventListener('webkitfullscreenchange', onNative);
   document.addEventListener('keydown', onKey);
 
-  // save at most every 600 ms while typing; any change sends an approved lesson back for approval.
-  // The first change folds the list of pages away, to give the writing room.
-  let t = null, folded = false, gone = false;
+  // save at most every 600 ms while typing; any change sends an approved lesson back for approval
+  let t = null, gone = false;
   const persist = () => {
     if (gone) return;  // a late save (a recording that just ended) must not bring a deleted page back
-    if (!folded) { folded = true; foldPages(); }
     clearTimeout(t);
     savedEl.textContent = '';
     if (l.status === 'approved') { l.status = 'draft'; showStatus(); }
@@ -413,11 +413,20 @@ function lessonSheet(el, go, s, l, page, card, foldPages) {
     }, 600);
   };
 
-  const ctl = notebook.mount(el.querySelector('#pageBody'), page, { save: st => { page.state = st; persist(); }, name: l.name, paper: paperOf(s), lang: langOf(s) });
+  // letter size, spacing and paper colour belong to the notebook, and change while she looks
+  const pageBody = el.querySelector('#pageBody'), look = reading.readOf(s);
+  reading.apply(pageBody, look);
+  const ctl = notebook.mount(pageBody, page, { save: st => { page.state = st; persist(); }, name: l.name, paper: paperOf(s), lang: langOf(s) });
   el.querySelector('#lessonName').addEventListener('input', e => {
     l.name = e.target.value.trim() || `שיעור ${fmtDate(l.createdAt)}`;
     if (card) card.querySelector('.t').textContent = l.name;
     persist();
+  });
+  const offLook = reading.bindPicker(el, look, r => {
+    s.read = { ...r };
+    db.put('subjects', s);
+    reading.apply(pageBody, r);
+    ctl.restyle();
   });
   el.querySelector('#readAll').onclick = () => ctl.readAloud();
   el.querySelector('#addDraw').onclick = () => ctl.addDrawing();
@@ -442,6 +451,7 @@ function lessonSheet(el, go, s, l, page, card, foldPages) {
     document.removeEventListener('fullscreenchange', onNative);
     document.removeEventListener('webkitfullscreenchange', onNative);
     document.removeEventListener('keydown', onKey);
+    offLook();
     ctl.dispose();
     if (document.body.classList.contains('focus')) setFull(false);
     if (t) { clearTimeout(t); page.updatedAt = Date.now(); db.put('items', page); db.put('lessons', l); }

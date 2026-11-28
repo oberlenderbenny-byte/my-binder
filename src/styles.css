@@ -425,11 +425,13 @@ ol.howto li .line::before {
 }
 .nb-name:focus, .lname:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 
-.lesson-side { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.lesson-side {
+  display: flex; flex-direction: column; gap: 10px; min-width: 0;
+  background: var(--surface-low); border: 1px solid var(--line); border-radius: var(--r-lg); padding: 14px;
+}
 .list-head { display: flex; align-items: center; gap: 8px; }
 .list-head h3 { white-space: nowrap; font-size: 19px; font-family: var(--body); font-weight: 600; }
 .btn.small { min-height: 44px; padding: 0 14px; font-size: 17px; }
-.pages-closed .lesson-list { display: none; }
 .lcard.editing { cursor: default; gap: 10px; }
 .lcard.editing:hover { background: var(--surface-low); border-color: var(--line); }
 
@@ -461,10 +463,23 @@ body.focus .sheet-head { position: sticky; top: 0; z-index: 2; background: var(-
 /* the lessons sit beside the page (to its right); a narrow screen puts them in a row above it */
 @media (min-width: 1000px) {
   .lessons-layout { grid-template-columns: 270px minmax(0, 1fr); }
-  .lessons-layout.pages-closed { grid-template-columns: minmax(0, 1fr); }
   .lesson-side { position: sticky; top: 16px; }
+  /* folded: a strip of dates on the same side, with the same button on top, like the notebooks */
+  .lessons-layout { transition: grid-template-columns var(--t-enter); }
+  .lessons-layout.pages-closed { grid-template-columns: 76px minmax(0, 1fr); }
+  .pages-closed .lesson-side { padding: 12px 10px; align-items: center; }
+  .pages-closed .list-head { flex-direction: column; }
+  .pages-closed .list-head h3, .pages-closed .list-head .badge-num, .pages-closed .list-head .grow,
+  .pages-closed .lcard .t, .pages-closed .lcard .bottom, .pages-closed .lesson-list > .line { display: none; }
+  .pages-closed .lesson-list { align-self: stretch; }
+  .pages-closed .lcard { padding: 10px 4px; min-height: 56px; align-items: center; justify-content: center; border-radius: var(--r-md); }
+  .pages-closed .lcard .top { justify-content: center; }
+  .pages-closed .lcard .d { font-size: 14px; }
+  .pages-closed .lcard[aria-current="true"] { background: var(--accent-soft); color: var(--accent-soft-ink); border-color: var(--line-strong); }
+  .pages-closed .lcard[aria-current="true"] .d { color: inherit; }
 }
 @media (max-width: 999px) {
+  .pages-closed .lesson-list { display: none; }
   .lesson-list { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(230px, 260px); overflow-x: auto; padding-bottom: 6px; }
   .lesson-list > .line { grid-column: 1 / -1; }
 }
@@ -544,7 +559,8 @@ body.focus .sheet-head { position: sticky; top: 0; z-index: 2; background: var(-
 .block-tools { display: flex; justify-content: flex-end; gap: 6px; }
 .block-text {
   width: 100%; min-height: 3.4em; resize: none; overflow: hidden; border: 0; padding: 4px 0; background: transparent;
-  font: inherit; font-size: 20px; line-height: 1.7; color: var(--fg);
+  font: inherit; font-size: calc(20px * var(--rs, 1)); line-height: var(--lh, 1.7); color: var(--paper-ink, var(--fg));
+  letter-spacing: var(--ls, 0); word-spacing: var(--ws, 0);
 }
 .block-text:focus { outline: none; }
 .block-text::placeholder { color: var(--muted); }
@@ -554,9 +570,10 @@ body.focus .sheet-head { position: sticky; top: 0; z-index: 2; background: var(-
 /* the text sits on the paper's lines: one line of text per ruled line, both sized from the page's width */
 .sheet-text {
   position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; resize: none; overflow: hidden;
-  border: 0; background: transparent; color: var(--fg);
+  border: 0; background: transparent; color: var(--paper-ink, var(--fg));
   padding: calc(var(--u) * 4.5) calc(var(--u) * 3) 0;
-  font: 400 calc(var(--u) * 2.65) / calc(var(--u) * 4.5) var(--body);
+  font: 400 calc(var(--u) * 2.65 * var(--rs, 1)) / calc(var(--u) * 4.5) var(--body);
+  letter-spacing: var(--ls, 0); word-spacing: var(--ws, 0);
 }
 .sheet-text:focus { outline: none; }
 .draw-wrap:focus-within { border-color: var(--line-strong); }
@@ -598,7 +615,8 @@ body.focus .sheet-head { position: sticky; top: 0; z-index: 2; background: var(-
   width: calc(var(--u) * 36); min-height: calc(var(--u) * 4.5); resize: none; overflow: hidden;
   padding: calc(var(--u) * 0.5) calc(var(--u) * 0.8); border: 1px dashed rgba(91, 92, 230, .6); border-radius: 6px;
   background: rgba(255, 255, 255, .88); color: #1E1B4B;
-  font: 600 calc(var(--u) * 2.6) / 1.5 var(--body);
+  font: 600 calc(var(--u) * 2.6 * var(--rs, 1)) / 1.5 var(--body);
+  letter-spacing: var(--ls, 0); word-spacing: var(--ws, 0);
 }
 .scan-text:focus, .scan-measure:focus { outline: 2px solid #5B5CE6; }
 .scan-measure {
@@ -644,7 +662,7 @@ body.focus .sheet-head { position: sticky; top: 0; z-index: 2; background: var(-
 }
 .draw-wrap.paper-plain { background-image: none; }
 .block-text.paper-lines {
-  background-image: repeating-linear-gradient(to bottom, transparent 0 calc(1.7em - 1px), var(--rule) calc(1.7em - 1px) 1.7em);
+  background-image: repeating-linear-gradient(to bottom, transparent 0 calc(var(--lh, 1.7) * 1em - 1px), var(--rule) calc(var(--lh, 1.7) * 1em - 1px) calc(var(--lh, 1.7) * 1em));
   background-position: 0 4px;
 }
 .block-text.paper-grid {
@@ -803,3 +821,41 @@ body.focus .sheet-head { position: static; }
 .dict-meanings li { padding-inline-start: 12px; border-inline-start: 3px solid var(--line-strong); }
 .dict-meanings li[dir="ltr"] { text-align: left; }
 .mini.accent { background: var(--accent-soft); color: var(--accent-soft-ink); border-color: var(--line-strong); }
+
+/* ---------- how the page reads: letter size, spacing, paper colour (reading.js) ---------- */
+[data-paper-tint] { --paper-ink: #1E293B; }
+[data-paper-tint] .draw-wrap, [data-paper-tint] .block-text {
+  background-color: var(--paper); --rule: rgba(30, 41, 59, .24); --rule-soft: rgba(30, 41, 59, .13);
+}
+[data-paper-tint] .block-text { padding: 4px 12px; border-radius: var(--r-sm); }
+[data-paper-tint] .block-text::placeholder { color: rgba(30, 41, 59, .5); }
+.read-wrap { position: relative; }
+.read-btn { font: 700 19px var(--display); }
+.read-menu {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 30; width: 330px; max-width: calc(100vw - 32px);
+  display: flex; flex-direction: column; gap: 14px; padding: 16px;
+  background: var(--surface-top); border: 1px solid var(--line-strong); border-radius: var(--r-lg);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .4);
+}
+.read-menu[hidden] { display: none; }
+.read-row { display: flex; flex-direction: column; gap: 8px; }
+.read-label { font-size: 16px; font-weight: 600; color: var(--soft); }
+.read-size { display: flex; align-items: center; gap: 10px; }
+.read-size .mini { min-width: 56px; justify-content: center; font-size: 18px; font-weight: 700; }
+.read-sample { min-width: 64px; text-align: center; font-family: var(--mono); font-size: 17px; }
+.read-seg { display: flex; gap: 6px; }
+.read-seg .mini { flex: 1; justify-content: center; }
+.mini[aria-checked="true"] { background: var(--accent-soft); color: var(--accent-soft-ink); border-color: var(--accent); }
+.read-tints { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tint {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; cursor: pointer;
+  border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface-high);
+  color: var(--fg); font: inherit; font-size: 16px;
+}
+.tint span { flex: none; width: 22px; height: 22px; border-radius: 999px; background: var(--sw); border: 1px solid var(--line-strong); }
+.tint[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); color: var(--accent-soft-ink); }
+
+/* ---------- backup ---------- */
+.restore-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--r-lg); background: var(--surface-high); border: 1px solid var(--line-strong); }
+.restore-card[hidden] { display: none; }
+#openBackup { cursor: pointer; }

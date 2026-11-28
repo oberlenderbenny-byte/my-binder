@@ -74,6 +74,7 @@ let toolbar = null;
 export const resetHistory = () => { history.length = 0; };
 const markAll = () => { markToolbar(); sheets.forEach(f => f()); };
 let onWhite = false;
+let inkMap = null;  // on a light paper the strokes are drawn in their dark twins
 
 // ---------- for the scanned page, which writes with the same pen ----------
 export const onPen = fn => { sheets.add(fn); return () => sheets.delete(fn); };
@@ -93,6 +94,8 @@ export const penStroke = () => {
 };
 // the swatches show the colours as they come out on the page in front of her
 export const setWhitePaper = on => { onWhite = on; markToolbar(); };
+// the letters or the paper changed: every page lays out and paints again
+export const redrawAll = () => redrawers.forEach(f => f());
 
 // ---------- the lesson's toolbar ----------
 // the two dictionaries in the dictionary button's menu
@@ -246,7 +249,7 @@ const deg = r => r * 180 / Math.PI;
 function paint(g, st, s, H) {
   g.globalCompositeOperation = st.erase ? 'destination-out' : 'source-over';
   g.globalAlpha = st.a || 1;
-  g.strokeStyle = g.fillStyle = st.c || INKS[0];
+  g.strokeStyle = g.fillStyle = (inkMap && inkMap[st.c]) || st.c || INKS[0];
   g.lineWidth = (st.w || 0.004) * s;
   if (!st.kind) {
     const p = st.pts;
@@ -350,6 +353,7 @@ export function mount(box, b, { save }) {
   const redraw = () => {
     w = wrap.clientWidth;
     wrap.style.setProperty('--u', w / 100 + 'px');
+    inkMap = wrap.closest('[data-paper-tint]') ? ON_WHITE : null;
     fit();
     h = w * b.ratio;
     const dpr = window.devicePixelRatio || 1;
