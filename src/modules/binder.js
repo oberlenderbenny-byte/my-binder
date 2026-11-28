@@ -629,15 +629,16 @@ function lessonSheet(el, go, s, l, page, lessons) {
           ${reading.picker(reading.readOf(s), s.name)}
           <span class="act-sep" aria-hidden="true"></span>
           <div class="pop-wrap add-split">
-            <button class="act" id="addDraw" aria-label="דף ${PAPER_NAME[paperOf(s)]} נוסף">${ICON.plus}<span>דף נוסף</span></button>
-            <button class="act split-more" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="addMenu" aria-label="סוגי דפים נוספים">${ICON.chev}</button>
+            <button class="act" id="addDraw" aria-label="הוספת דף ${PAPER_NAME[paperOf(s)]}">${ICON.plus}<span>דף ${PAPER_NAME[paperOf(s)]}</span></button>
+            <button class="act split-more" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="addMenu" aria-label="דפים מסוג אחר">${ICON.chev}</button>
             <div class="pop-menu add-menu" id="addMenu" role="menu" hidden>
-              <button role="menuitem" data-add-draw>${ICON.noteAdd}<span>דף ${PAPER_NAME[paperOf(s)]} לכתיבה בעט</span></button>
-              <label role="menuitem" class="menu-file" id="addScan">${ICON.camera}<span>דף מצולם</span><input type="file" accept="image/*" hidden></label>
-              <label role="menuitem" class="menu-file" id="addText">${ICON.notes}<span>צילום לטקסט</span><input type="file" accept="image/*" hidden></label>
+              ${['grid', 'lines', 'plain'].filter(p => p !== paperOf(s)).map(p => `<button role="menuitem" data-add-paper="${p}"><span class="page-thumb paper-${p}" aria-hidden="true"></span><span>דף ${PAPER_NAME[p]}</span></button>`).join('')}
+              <div class="menu-sep"></div>
+              <label role="menuitem" class="menu-file" id="addScan"><span class="page-thumb" aria-hidden="true">${ICON.camera}</span><span>דף מצולם</span><input type="file" accept="image/*" hidden></label>
+              <label role="menuitem" class="menu-file" id="addText"><span class="page-thumb" aria-hidden="true">${ICON.notes}</span><span>צילום לטקסט</span><input type="file" accept="image/*" hidden></label>
             </div>
           </div>
-          <button class="act full-btn" id="full"></button>
+          <button class="icon-btn full-btn" id="full"></button>
           <div class="pop-wrap">
             <button class="icon-btn more-btn" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu" aria-label="עוד אפשרויות לדף">⋯</button>
             <div class="more-menu pop-menu" id="moreMenu" role="menu" hidden>
@@ -676,7 +677,8 @@ function lessonSheet(el, go, s, l, page, lessons) {
   const showFull = on => {
     document.body.classList.toggle('focus', on);
     fullBtn.setAttribute('aria-pressed', on);
-    fullBtn.innerHTML = `${on ? ICON.shrink : ICON.expand}<span>${on ? 'יציאה ממסך מלא' : 'מסך מלא'}</span>`;
+    fullBtn.ariaLabel = fullBtn.title = on ? 'יציאה ממסך מלא' : 'מסך מלא';
+    fullBtn.innerHTML = on ? ICON.shrink : ICON.expand;
   };
   const nativeFull = () => document.fullscreenElement || document.webkitFullscreenElement;
   const setFull = on => {
@@ -748,7 +750,8 @@ function lessonSheet(el, go, s, l, page, lessons) {
     },
   });
   el.querySelector('#readAll').onclick = () => ctl.readAloud();
-  el.querySelector('#addDraw').onclick = el.querySelector('[data-add-draw]').onclick = () => ctl.addDrawing();
+  el.querySelector('#addDraw').onclick = () => ctl.addDrawing();
+  el.querySelectorAll('[data-add-paper]').forEach(b => b.onclick = () => ctl.addDrawing(b.dataset.addPaper));
   // a photo page, or a photo read straight into text
   [['#addScan', false], ['#addText', true]].forEach(([sel, toText]) => {
     const input = el.querySelector(sel + ' input');

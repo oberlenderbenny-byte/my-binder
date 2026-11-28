@@ -277,7 +277,7 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he' 
     const box = el.querySelector(`[data-block="${open.id}"] textarea`);
     if (box) record(box.id);
   };
-  const addDrawing = () => add(newPage(paper));
+  const addDrawing = (kind = paper) => add(newPage(kind));
   // a scanned page goes first: the rest of the lesson is written around it
   // toText: the photo is only for its text, which is read at once and checked before it goes into the page
   const addScan = async (file, { toText = false } = {}) => {
