@@ -462,8 +462,7 @@ body.focus .sheet-head { position: sticky; top: 0; z-index: 2; background: var(-
 .badge.ok { background: var(--ok); color: var(--ok-ink); }
 .badge.soon { background: var(--surface-top); color: var(--muted); font-weight: 500; }
 .badge.ai { padding-inline-start: 6px; gap: 6px; }
-.badge.ai .owl-ai { width: 20px; height: 20px; }
-.owl-ai .glint { fill: var(--bg); }
+.badge.ai .owl-ai { width: 22px; height: 20px; }
 .pop-menu > button.menu-ai { cursor: default; color: var(--soft); }
 .pop-menu > button.menu-ai:hover { background: transparent; }
 .pop-menu > button.menu-ai > .owl-ai { width: 26px; height: 26px; }
