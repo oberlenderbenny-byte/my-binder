@@ -38,6 +38,8 @@ export const ICON = {
   up: svg('<path d="m6 15 6-6 6 6"/>', 'stroke-width="2.5"'),
   down: svg('<path d="m6 9 6 6 6-6"/>', 'stroke-width="2.5"'),
   edit: svg('<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/>'),
+  calendar: svg('<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>'),
+  trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
   calc: svg('<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h0M12 12h0M16 12h0M8 16h0M12 16h0M16 16h0"/>', 'stroke-width="2.2"'),
   undo: svg('<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>'),
   notes: svg('<path d="M5 6h14M5 10h14M5 14h14M5 18h9"/>'),

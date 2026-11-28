@@ -1,5 +1,5 @@
 // Settings: one frame with the menu on the side (languages and reading, her name and colour,
-// the parents' summary, backup) and the page beside it. This file also holds the first page:
+// the timetable, the parents' summary, backup) and the page beside it. This file also holds the first page:
 // languages, reading level and how she likes to write. Choices wait for "שמירת הגדרות".
 
 import { state, save } from '../core/state.js';
@@ -10,6 +10,7 @@ import * as reading from '../core/reading.js';
 export const PAGES = [
   ['settings', ICON.speaker, 'שפות, קריאה וכתיבה'],
   ['profile', ICON.person, 'השם, התמונה והצבע שלי'],
+  ['timetable', ICON.calendar, 'מערכת שעות'],
   ['parent', ICON.books, 'סיכום להורים'],
   ['backup', ICON.down, 'גיבוי והעברה לאייפד אחר'],
 ];

@@ -12,6 +12,7 @@ import * as exam from './modules/exam.js';
 import * as backup from './modules/backup.js';
 import * as login from './modules/login.js';
 import * as settings from './modules/settings.js';
+import * as timetable from './modules/timetable.js';
 
 load();
 document.documentElement.lang = 'he';
@@ -39,6 +40,7 @@ const ROUTES = [
   ['backup', 'settings', backup.render],
   ['login', null, login.render],
   ['profile', 'settings', profile.render],
+  ['timetable', 'settings', timetable.render],
   ['profile/first', null, profile.render],
 ];
 
@@ -105,6 +107,8 @@ async function route() {
   // her own way in, with her code when she set one
   if (login.needsLogin() && current() !== 'login' && current() !== 'profile/first') { login.remember(current()); return go('login'); }
   if (current() === 'login' && !login.needsLogin()) return go('');
+  // opening the app during a lesson opens that lesson's notebook (see the timetable)
+  if (autoOpen) { autoOpen = false; const to = await binder.fromTimetable(current()); if (to && my === seq) return go(to); }
   const m = match(current()) || match('');
   stopSpeaking();
   stopDictation();
@@ -127,6 +131,15 @@ async function route() {
   window.scrollTo({ top: 0 });
 }
 window.addEventListener('hashchange', route);
+// back after a long break (the iPad was asleep through the break or the evening): look at the timetable again
+const AWAY = 20 * 60e3;
+let autoOpen = true, hiddenAt = 0;
+document.addEventListener('visibilitychange', async () => {
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  if (!hiddenAt || Date.now() - hiddenAt < AWAY) return;
+  const to = await binder.fromTimetable(current());
+  if (to) go(to);
+});
 // sticky toolbars sit just under the top bar, whose height changes with the screen width
 const barHeight = () => { const bar = app.querySelector('.bar'); if (bar) document.documentElement.style.setProperty('--bar-h', bar.offsetHeight + 'px'); };
 window.addEventListener('resize', barHeight);

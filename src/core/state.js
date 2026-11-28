@@ -18,6 +18,11 @@ export const state = {
   },
   profile: { name: '', nick: '', color: AVATAR_COLORS[0], photo: null, skipped: false, pin: null, look: null, accent: 'indigo' },
   setup: { answers: {}, idx: 0, done: {}, doneAt: {}, stuck: {}, t0: null },
+  // the weekly timetable (core/timetable.js): bell times, and the notebook in each period
+  timetable: {
+    periods: [['08:00', '08:45'], ['08:45', '09:30'], ['09:50', '10:35'], ['10:35', '11:20'], ['11:40', '12:25'], ['12:25', '13:10'], ['13:20', '14:05'], ['14:05', '14:50']],
+    cells: {},
+  },
 };
 
 const merge = (target, src) => { if (src) Object.keys(target).forEach(k => src[k] !== undefined && (target[k] = src[k])); };
@@ -25,7 +30,7 @@ const merge = (target, src) => { if (src) Object.keys(target).forEach(k => src[k
 export function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
-    if (s) { merge(state.prefs, s.prefs); merge(state.profile, s.profile); merge(state.setup, s.setup); }
+    if (s) { merge(state.prefs, s.prefs); merge(state.profile, s.profile); merge(state.setup, s.setup); merge(state.timetable, s.timetable); }
     else {
       // first run after the single-page version: carry its answers over
       const old = JSON.parse(localStorage.getItem(OLD_KEY));

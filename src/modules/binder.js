@@ -15,6 +15,8 @@ import * as checking from './check.js';
 import * as examgen from './examgen.js';
 import * as boost from './boost.js';
 import { setDictContext } from '../core/dict.js';
+import * as timetable from '../core/timetable.js';
+import * as syllabus from './syllabus.js';
 
 // maths-like subjects write on squared paper; the rest on lined paper
 const SQUARED = /מתמטיק|חשבון|גאומטר|גיאומטר|הנדס|פיזיק|כימי|סטטיסטיק/;
@@ -96,7 +98,7 @@ async function open(main, go, { subjectId, tab = 'lessons', lessonId, sheetId, c
   if (building) return examgen.view(desk, go, s, { subjIco });
   if (boostOn) return boost.view(desk, go, s, boostOn, { subjIco, lang: langOf(s) });
   if (sheetId) return sheets.view(desk, go, s, sheetId, { subjIco, lang: langOf(s) });
-  return notebookDesk(desk, go, s, lessons.filter(l => l.subjectId === s.id), tab, lessonId);
+  return notebookDesk(desk, go, s, lessons.filter(l => l.subjectId === s.id), tab, lessonId, subjects);
 }
 
 function switcher(subjects, lessons, active) {
@@ -198,6 +200,56 @@ function editNotebooks(desk, go, subjects, active, lessons) {
   });
 }
 
+// a lesson set to a syllabus topic counts there; a topic that wasn't started is now in progress
+async function setTopic(s, l, unit) {
+  unit = (unit || '').trim();
+  if (unit) l.unit = unit; else delete l.unit;
+  await db.put('lessons', l);
+  const t = (s.syllabus || []).find(x => x.name === unit);
+  if (t && t.status === 'todo') { t.status = 'doing'; await db.put('subjects', s); }
+}
+
+// ---------- the timetable opens the notebook of the period going on ----------
+// the app asks this when it is opened, and again after a long break. Answers where to go, or nothing.
+let byTable = null;
+export async function fromTimetable(path) {
+  if (!(path === '' || /^(subject|lesson)\//.test(path))) return null;
+  const hit = timetable.now();
+  const s = hit && await db.get('subjects', hit.id);
+  if (!s) return null;
+  byTable = hit;
+  // already in that notebook: she stays where she is
+  if (path.startsWith(`subject/${s.id}`)) return null;
+  if (path.startsWith('lesson/')) { const l = await db.get('lessons', path.slice(7)); if (l && l.subjectId === s.id) return null; }
+  return `subject/${s.id}/lessons`;
+}
+// the strip that says so, with a quick way to another notebook (a substitute, a changed day)
+function tableStrip(s, subjects, lessons) {
+  const live = timetable.now();
+  if (!byTable || byTable.id !== s.id || !live || live.n !== byTable.n || live.id !== s.id) return '';
+  const next = live.next && subjects.find(x => x.id === live.next.id);
+  const today = lessons.find(l => new Date(l.createdAt).toDateString() === new Date().toDateString());
+  return `
+    <div class="table-strip" style="--c:${s.color}" role="status">
+      <span class="ts-owl" aria-hidden="true">${ICON.owl}</span>
+      <p class="ts-text"><b>פתחתי את ${esc(s.name)} לפי המערכת</b><span>שעה ${live.n} · עד <bdi>${live.end.replace(/^0/, '')}</bdi></span></p>
+      <div class="ts-acts">
+        <div class="pop-wrap">
+          <button class="btn soft small" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="tableMenu"><span>מחברת אחרת</span>${ICON.chev}</button>
+          <div class="pop-menu ts-menu" id="tableMenu" role="menu" hidden>
+            <button role="menuitem" aria-current="true" data-go="subject/${s.id}/lessons">${subjIco(s, 'sm')}<span class="grow">לפי המערכת עכשיו: ${esc(s.name)}</span>${ICON.check}</button>
+            ${next ? `<p class="ts-next">השעה הבאה: ${esc(next.name)} · <bdi>${live.next.start.replace(/^0/, '')}</bdi></p>` : ''}
+            <div class="menu-sep"></div>
+            ${subjects.filter(x => x.id !== s.id).map(x => `<button role="menuitem" data-go="subject/${x.id}/lessons">${subjIco(x, 'sm')}<span class="grow">${esc(x.name)}</span></button>`).join('')}
+          </div>
+        </div>
+        ${today ? `<button class="btn primary small" data-go="lesson/${today.id}">השיעור של היום</button>`
+          : `<button class="btn primary small" id="todayLesson">שיעור חדש להיום</button>`}
+        <button class="icon-btn" id="closeStrip" aria-label="סגירה">×</button>
+      </div>
+    </div>`;
+}
+
 // ---------- add a notebook ----------
 // the first notebook (and every new one): pick a subject from cards, or write another name
 const SUBJECT_INFO = {
@@ -286,7 +338,7 @@ async function newLesson(s, lessons = []) {
 }
 
 // ---------- an open notebook ----------
-async function notebookDesk(desk, go, s, lessons, tab, lessonId) {
+async function notebookDesk(desk, go, s, lessons, tab, lessonId, subjects) {
   if (tab === 'lessons' && !lessons.length && !s.started) { go('lesson/' + (await newLesson(s)).id); return; }
   lessons.sort(byOrder);
   const approved = lessons.filter(l => l.status === 'approved').length;
@@ -307,11 +359,16 @@ async function notebookDesk(desk, go, s, lessons, tab, lessonId) {
       </div>
     </div>
     ${toc || kind || src ? `<p class="nb-sub">${sub}</p>` : ''}
+    ${tab === 'lessons' ? tableStrip(s, subjects, lessons) : ''}
     <div id="tabBody"></div>`;
 
   desk.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => go(`subject/${s.id}/${b.dataset.tab}`));
   const nl = desk.querySelector('#newLesson');
   if (nl) nl.onclick = async () => go('lesson/' + (await newLesson(s, lessons)).id);
+  const tl = desk.querySelector('#todayLesson');
+  if (tl) tl.onclick = async () => go('lesson/' + (await newLesson(s, lessons)).id);
+  const cs = desk.querySelector('#closeStrip');
+  if (cs) cs.onclick = () => { byTable = null; desk.querySelector('.table-strip').remove(); };
 
   const body = desk.querySelector('#tabBody');
   if (tab === 'contents') return contentsTab(body, go, s, lessons, desk.querySelector('#readToc'));
@@ -337,7 +394,16 @@ const FILTERS = [
   ['photo', 'דפים מצולמים'],
 ];
 
-async function contentsTab(body, go, s, lessons, readBtn) {
+// the syllabus on top; the lessons and the saved words fold under it once there is a syllabus
+let tocOpen = null;
+async function contentsTab(page, go, s, lessons, readBtn) {
+  page.innerHTML = `<div id="syllabus"></div>
+    <details class="toc-fold" ${tocOpen ?? !(s.syllabus || []).length ? 'open' : ''}><summary><h2>התוכן של המחברת</h2>${ICON.chev}</summary><div id="tocBody"></div></details>`;
+  const fold = page.querySelector('.toc-fold');
+  // only her own tap is remembered (the browser also reports a fold that starts open)
+  fold.querySelector('summary').onclick = () => { tocOpen = !fold.open; };
+  let body = page.querySelector('#tocBody'), redraw = () => {};
+  syllabus.mount(page.querySelector('#syllabus'), s, lessons, { lang: langOf(s), onChange: () => redraw() });
   const items = await db.all('items');
   const info = new Map(lessons.map(l => { const bs = pagesIn(items, l.id); return [l.id, { bs, text: textIn(bs), photo: bs.some(b => b.type === 'scan') }]; }));
   setTips(['כאן רואים את כל המחברת: כל דפי השיעור, לפי יחידות.', 'לוחצים על "סידור ליחידות" כדי לקבץ שיעורים לפי נושא.']);
@@ -355,7 +421,8 @@ async function contentsTab(body, go, s, lessons, readBtn) {
     return [l.name, l.unit || '', shortDate(l.createdAt), x.text].join(' ').toLowerCase().includes(query);
   };
   const countOf = f => f === 'all' ? lessons.length : lessons.filter(l => f === 'approved' ? l.status === 'approved' : f === 'draft' ? l.status !== 'approved' : info.get(l.id).photo).length;
-  const unitNames = () => unitsOf(lessons).filter(Boolean);
+  // the syllabus topics come first, then units made before there was a syllabus
+  const unitNames = () => [...new Set([...(s.syllabus || []).map(t => t.name), ...unitsOf(lessons).filter(Boolean)])];
 
   const row = l => {
     const x = info.get(l.id), ok = l.status === 'approved';
@@ -408,11 +475,7 @@ async function contentsTab(body, go, s, lessons, readBtn) {
       ${glossaryHTML()}`;
     wire();
   };
-  const saveUnit = async (l, unit) => {
-    unit = (unit || '').trim();
-    if (unit) l.unit = unit; else delete l.unit;
-    await db.put('lessons', l);
-  };
+  const saveUnit = (l, unit) => setTopic(s, l, unit);
   // words she saved from the dictionary while reading a lesson
   const words = () => (s.glossary || []).filter(w => !query || [w.word, w.sub, w.text].join(' ').toLowerCase().includes(query));
   const glossaryHTML = () => {
@@ -488,6 +551,8 @@ async function contentsTab(body, go, s, lessons, readBtn) {
       const name = inp.value.trim();
       if (!name) { inp.value = inp.dataset.rename; return; }
       for (const l of lessons.filter(v => v.unit === inp.dataset.rename)) await saveUnit(l, name);
+      const topic = (s.syllabus || []).find(t => t.name === inp.dataset.rename);
+      if (topic) { topic.name = name; await db.put('subjects', s); syllabus.mount(page.querySelector('#syllabus'), s, lessons, { lang: langOf(s), onChange: () => redraw() }); }
       draw();
     });
   };
@@ -495,6 +560,7 @@ async function contentsTab(body, go, s, lessons, readBtn) {
     ...(u ? [{ text: u, el: null }] : []),
     ...lessons.filter(l => (l.unit || '') === u).map(l => ({ text: l.name, el: body.querySelector(`[data-row="${l.id}"]`) })),
   ]));
+  redraw = draw;
   draw();
 }
 
@@ -529,7 +595,7 @@ function lessonSheet(el, go, s, l, page, lessons) {
           <button class="icon-btn" ${earlier ? `data-go="lesson/${earlier.id}"` : 'disabled'} aria-label="השיעור הקודם">${ICON.chev}</button>
           <div class="pop-wrap">
             <button class="lesson-pick" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="lessonMenu">
-              <span class="lesson-pick-name" id="lessonTitle">${esc(l.name)}</span>${ICON.chev}
+              <span class="lesson-pick-name"><span id="lessonTitle">${esc(l.name)}</span><span id="lessonTopic">${l.unit ? ` • ${esc(l.unit)}` : ''}</span></span>${ICON.chev}
             </button>
             <div class="lesson-menu pop-menu" id="lessonMenu" role="menu" hidden>
               ${lessons.map(opt).join('')}
@@ -549,6 +615,8 @@ function lessonSheet(el, go, s, l, page, lessons) {
             <button class="icon-btn more-btn" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu" aria-label="עוד אפשרויות לדף">⋯</button>
             <div class="more-menu pop-menu" id="moreMenu" role="menu" hidden>
               <label class="menu-field"><span class="muted-sm">שם השיעור</span><input class="title-input" id="lessonName" value="${esc(l.name)}"></label>
+              ${(s.syllabus || []).length || l.unit ? `<label class="menu-field"><span class="muted-sm">נושא בסילבוס</span>
+                <select class="title-input" id="lessonUnit"><option value="">בלי נושא</option>${[...new Set([...(s.syllabus || []).map(t => t.name), ...lessons.map(x => x.unit).filter(Boolean)])].map(u => `<option ${u === l.unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label>` : ''}
               <button role="menuitem" id="addDraw">${ICON.noteAdd}<span>דף ${PAPER_NAME[paperOf(s)]} לכתיבה בעט</span></button>
               <label role="menuitem" class="menu-file" id="addScan">${ICON.camera}<span>דף מצולם</span><input type="file" accept="image/*" hidden></label>
               <button role="menuitem" id="full"></button>
@@ -624,6 +692,10 @@ function lessonSheet(el, go, s, l, page, lessons) {
   const pageBody = el.querySelector('#pageBody'), look = reading.readOf(s);
   reading.apply(pageBody, look);
   const ctl = notebook.mount(pageBody, page, { save: st => { page.state = st; persist(); }, name: l.name, paper: paperOf(s), lang: langOf(s) });
+  el.querySelector('#lessonUnit')?.addEventListener('change', async e => {
+    await setTopic(s, l, e.target.value);
+    el.querySelector('#lessonTopic').textContent = l.unit ? ` • ${l.unit}` : '';
+  });
   el.querySelector('#lessonName').addEventListener('input', e => {
     l.name = e.target.value.trim() || `שיעור ${fmtDate(l.createdAt)}`;
     el.querySelector('#lessonTitle').textContent = l.name;

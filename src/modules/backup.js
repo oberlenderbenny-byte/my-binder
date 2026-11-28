@@ -25,7 +25,7 @@ function check(d) {
 
 async function restore(d) {
   for (const s of STORES) { await db.clear(s); for (const v of d[s]) await db.put(s, v); }
-  for (const k of ['prefs', 'profile', 'setup']) if (d.state && d.state[k]) Object.assign(state[k], d.state[k]);
+  for (const k of ['prefs', 'profile', 'setup', 'timetable']) if (d.state && d.state[k]) Object.assign(state[k], d.state[k]);
   save();
 }
 
