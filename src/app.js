@@ -63,28 +63,28 @@ function shell(tab) {
   const due = settings.reminders();
   return `
     <div class="bar">
-      <a class="brand" href="#/" aria-label="Owlik, חזרה לקלסר">${ICON.logo}<span>Owlik</span></a>
-      <div class="who-bar">
+      <div class="bar-start">
+        <a class="brand" href="#/" aria-label="Owlik, חזרה לקלסר">${ICON.logo}<span>Owlik</span></a>
+        <div class="nb-switch" id="nbSwitch"></div>
+        ${tab !== 'binder' ? `<button class="btn soft back-binder" data-go="">${ICON.binder}<span>חזרה לקלסר</span></button>` : ''}
+      </div>
+      <div class="bar-end">
+        <button class="owl" id="owlBtn" aria-label="טיפים מהינשוף" aria-expanded="false" aria-controls="owlPanel">${ICON.owl}<span class="dot" id="owlDot" hidden></span></button>
+        <label class="toggle"><input type="checkbox" id="auto" ${state.prefs.auto ? 'checked' : ''}> הקראה אוטומטית</label>
         <div class="me-wrap">
-          <button class="me-pill" id="profileBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="meMenu">
+          <button class="me-pill" id="profileBtn" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="meMenu">
             <span class="me">${avatar('sm')}<span>${callMe() || 'הפרופיל שלי'}</span></span>
-            <span class="me-settings">${ICON.sliders}<span>הגדרות</span>${Object.keys(due).length ? '<span class="dot" aria-label="יש תזכורת"></span>' : ''}</span>
+            <span class="me-settings">${ICON.sliders}<span class="vh">הגדרות</span>${Object.keys(due).length ? '<span class="dot" aria-label="יש תזכורת"></span>' : ''}</span>
           </button>
-          <div class="me-menu" id="meMenu" role="menu" hidden>
+          <div class="me-menu pop-menu" id="meMenu" role="menu" hidden>
             <div class="me-menu-head">
               <span class="muted-sm">הגדרות האייפד של ${callMe() || 'הקלסר'}</span>
-              <span>${state.prefs.auto ? 'הקראה אוטומטית מופעלת' : 'הקראה אוטומטית כבויה'} • קצב ${state.prefs.rate}</span>
+              <label class="rate">קצב ההקראה <input type="range" id="rate" min="0.6" max="1.3" step="0.1" value="${state.prefs.rate}" aria-label="קצב הקראה"></label>
             </div>
             ${settings.PAGES.map(([path, ico, name]) => `<button role="menuitem" data-go="${path}">${ico}<span>${name}</span>${due[path] ? `<span class="set-due">${due[path]}</span>` : ''}</button>`).join('')}
             <button role="menuitem" data-go="setup">${ICON.sliders}<span>שאלון ההתאמה והגדרות האייפד</span></button>
           </div>
         </div>
-        ${tab !== 'binder' ? `<button class="btn soft back-binder" data-go="">${ICON.binder}<span>חזרה לקלסר</span></button>` : ''}
-      </div>
-      <div class="controls">
-        <button class="owl" id="owlBtn" aria-label="טיפים מהינשוף" aria-expanded="false" aria-controls="owlPanel">${ICON.owl}<span class="dot" id="owlDot" hidden></span></button>
-        <label class="toggle"><input type="checkbox" id="auto" ${state.prefs.auto ? 'checked' : ''}> הקראה אוטומטית</label>
-        <label class="rate">קצב <input type="range" id="rate" min="0.6" max="1.3" step="0.1" value="${state.prefs.rate}" aria-label="קצב הקראה"></label>
       </div>
     </div>
     <section class="owl-panel" id="owlPanel" hidden>
@@ -135,10 +135,21 @@ app.addEventListener('click', e => {
   const t = e.target;
   if (t.closest('#owlBtn')) return owl.toggle();
   if (t.closest('#owlClose')) return owl.toggle(false);
-  const menu = app.querySelector('#meMenu'), meBtn = app.querySelector('#profileBtn');
-  const openMenu = on => { menu.hidden = !on; meBtn.setAttribute('aria-expanded', on); };
-  if (t.closest('#profileBtn')) return openMenu(menu.hidden);
-  if (menu && !menu.hidden && !t.closest('#meMenu')) openMenu(false);
+  // small menus (profile, notebooks, lesson pages, "⋯"): a button with data-pop opens the one it controls
+  const popBtn = t.closest('[data-pop]');
+  const closePops = except => app.querySelectorAll('.pop-menu:not([hidden])').forEach(m => {
+    if (m === except) return;
+    m.hidden = true;
+    app.querySelector(`[aria-controls="${m.id}"]`)?.setAttribute('aria-expanded', false);
+  });
+  if (popBtn) {
+    const m = document.getElementById(popBtn.getAttribute('aria-controls'));
+    closePops(m);
+    m.hidden = !m.hidden;
+    popBtn.setAttribute('aria-expanded', !m.hidden);
+    return;
+  }
+  if (!t.closest('.pop-menu') || t.closest('[role="menuitem"]')) closePops();
   const nav = t.closest('[data-go]');
   if (nav) return go(nav.dataset.go);
   const rec = t.closest('[data-record]');
@@ -151,8 +162,11 @@ app.addEventListener('click', e => {
   if (s && !s.closest('summary') && !s.closest('label')) sayEl(s);
 });
 document.addEventListener('keydown', e => {
-  const menu = app.querySelector('#meMenu');
-  if (e.key === 'Escape' && menu && !menu.hidden) { menu.hidden = true; app.querySelector('#profileBtn').setAttribute('aria-expanded', false); }
+  if (e.key !== 'Escape') return;
+  app.querySelectorAll('.pop-menu:not([hidden])').forEach(m => {
+    m.hidden = true;
+    app.querySelector(`[aria-controls="${m.id}"]`)?.setAttribute('aria-expanded', false);
+  });
 });
 app.addEventListener('change', e => {
   if (e.target.id === 'auto') { state.prefs.auto = e.target.checked; save(); if (!state.prefs.auto) stopSpeaking(); }

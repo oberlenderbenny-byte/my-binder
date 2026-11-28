@@ -511,7 +511,7 @@ body.focus .sheet-head { position: sticky; top: 0; z-index: 2; background: var(-
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px;
   padding-top: 16px; border-top: 1px solid var(--line);
 }
-.sheet-foot .group { display: flex; flex-wrap: wrap; gap: 10px; }
+.sheet-foot .group { display: flex; flex-direction: row; flex-wrap: wrap; gap: 10px; }
 .btn.approved { background: var(--ok-soft); color: var(--ok); border: 1px solid var(--ok); }
 .soon-list { display: flex; flex-direction: column; gap: 14px; }
 .soon-card { display: flex; flex-direction: column; gap: 10px; padding: 20px 24px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); }
@@ -1247,4 +1247,68 @@ a.btn { text-decoration: none; }
   .set-side { position: static; }
   .set-nav { flex-direction: row; flex-wrap: wrap; }
   .set-link { flex: 1 1 200px; }
+}
+
+/* ---------- one-row top bar: logo and the notebook menu on the right, reading and her profile on the left ---------- */
+.vh { position: absolute !important; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.bar { flex-wrap: nowrap; padding-block: 8px; }
+.bar-start, .bar-end { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.bar-end { flex: none; }
+.bar .owl { width: 44px; height: 44px; }
+.me-settings { padding: 0 10px; min-height: 40px; }
+.me-menu { inset-inline-start: auto; inset-inline-end: 0; }
+.me-menu-head .rate { justify-content: space-between; font-size: 16px; color: var(--soft); padding-top: 4px; }
+.me-menu-head .rate input { width: 130px; min-height: 32px; }
+.nb-switch { position: relative; min-width: 0; }
+.nb-btn, .lesson-pick {
+  display: inline-flex; align-items: center; gap: 10px; min-height: 48px; max-width: 100%; padding: 0 14px 0 10px; cursor: pointer;
+  border-radius: 999px; border: 1px solid var(--line); background: var(--surface-low); color: var(--fg); font: inherit; font-weight: 700; font-size: 19px;
+}
+.nb-btn:hover, .lesson-pick:hover, .nb-btn[aria-expanded="true"], .lesson-pick[aria-expanded="true"] { background: var(--surface-high); border-color: var(--line-strong); }
+.nb-btn .chev, .lesson-pick .chev { width: 18px; height: 18px; color: var(--muted); flex: none; }
+.nb-btn-name, .lesson-pick-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.subj-ico.sm { width: 30px; height: 30px; font-size: 16px; border-radius: var(--r-sm); }
+.pop-wrap { position: relative; }
+.pop-menu {
+  position: absolute; top: calc(100% + 8px); z-index: 30; min-width: 260px; max-height: 70vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 4px; padding: 8px;
+  border-radius: var(--r-lg); background: var(--surface-high); border: 1px solid var(--line-strong); box-shadow: 0 12px 28px rgba(0, 0, 0, .4);
+}
+.nb-menu, .lesson-menu { inset-inline-start: 0; }
+.more-menu { inset-inline-end: 0; }
+.pop-menu > button, .pop-menu > .menu-file {
+  display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 0 10px; border-radius: var(--r-md);
+  border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 18px; text-align: start; cursor: pointer;
+}
+.pop-menu > button svg, .pop-menu > .menu-file svg { width: 20px; height: 20px; color: var(--secondary); flex: none; }
+.pop-menu > button:hover, .pop-menu > .menu-file:hover { background: var(--surface-top); }
+.pop-menu > button[aria-current="true"] { background: var(--accent-soft); color: var(--accent-soft-ink); }
+.pop-menu .grow { flex: 1; }
+.pop-menu .n { font-family: var(--mono); font-size: 15px; color: var(--muted); }
+.pop-menu .st { font-size: 15px; font-weight: 600; }
+.pop-menu .st.ok { color: var(--ok); }
+.pop-menu .st.warn { color: var(--warn); }
+.pop-menu .menu-danger { color: var(--must); }
+.menu-sep { height: 1px; background: var(--line); margin: 4px 2px; }
+.menu-field { display: flex; flex-direction: column; gap: 2px; padding: 4px 10px 8px; }
+.menu-field .title-input { font-size: 20px; padding: 4px 8px; background: var(--surface); border-radius: var(--r-sm); }
+
+/* the notebook: its parts and this part's action in one row, the open lesson across the page */
+.binder { display: block; }
+.nb-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.nb-sub { color: var(--muted); font-size: 17px; margin-top: -6px; }
+.subtab { min-height: 48px; padding: 0 16px; font-size: 18px; }
+.lesson-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; }
+.lesson-nav > .icon-btn:first-child .chev { transform: rotate(-90deg); }
+.lesson-nav > .icon-btn:nth-of-type(2) .chev { transform: rotate(90deg); }
+.lesson-nav > .icon-btn:disabled { opacity: .4; cursor: default; }
+.lesson-pick { border-radius: var(--r-md); font-family: var(--display); font-size: 21px; max-width: min(46vw, 520px); }
+.lesson-nav .saved { color: var(--ok); font-size: 15px; }
+.more-btn { font-size: 26px; line-height: 1; }
+.sheet-head { padding-bottom: 14px; }
+.nb-edit-list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+body.focus .nb-row, body.focus .nb-sub { display: none !important; }
+@media (max-width: 760px) {
+  .bar .toggle { font-size: 0; gap: 0; }
+  .me .avatar + span { display: none; }
 }

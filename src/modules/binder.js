@@ -1,4 +1,4 @@
-// The binder: her notebooks (one per subject) on the right, the open notebook beside them.
+// The binder: the open notebook across the whole page; the other notebooks are a menu in the top bar.
 // Inside a notebook: tabs for class lessons, home practice, exam prep and open sources.
 // A lesson is one page she writes, has tidied, listens to and approves.
 
@@ -25,10 +25,10 @@ const langOf = s => s.lang || (/אנגלית|english/i.test(s.name) ? 'en' : 'he
 const SUGGESTED = ['מתמטיקה', 'לשון', 'אנגלית', 'היסטוריה', 'תנ״ך', 'ספרות', 'מדעים', 'ביולוגיה', 'אזרחות', 'גאוגרפיה'];
 const SUBTABS = [
   ['contents', 'תוכן המחברת'],
-  ['lessons', 'שיעורים שוטפים בכיתה'],
-  ['practice', 'תרגילים ותרגול בבית'],
-  ['exams', 'הכנה למבחן ומבחנים'],
-  ['sources', 'מקורות עזר פתוחים'],
+  ['lessons', 'שיעורים בכיתה'],
+  ['practice', 'תרגול בבית'],
+  ['exams', 'הכנה למבחן'],
+  ['sources', 'מקורות עזר'],
 ];
 const fmtDate = t => new Date(t).toLocaleDateString('he-IL', { day: 'numeric', month: 'long' });
 const shortDate = t => new Date(t).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' });
@@ -82,19 +82,16 @@ async function open(main, go, { subjectId, tab = 'lessons', lessonId, sheetId, c
   if (!subjects.length) adding = true;
   let s = !adding && (subjects.find(x => x.id === subjectId) || subjects.find(x => x.id === state.prefs.lastSubject) || subjects[0]);
   if (s && state.prefs.lastSubject !== s.id) { state.prefs.lastSubject = s.id; save(); }
-  if (adding) editing.shelf = false;
+  if (adding || !subjects.length) editing.shelf = false;
 
-  // once a notebook is open the shelf folds to a strip of icons, to leave room for the page
-  const closed = !adding && !editing.shelf && state.prefs.shelf === 'closed';
-  main.innerHTML = `
-    <div class="binder${closed ? ' shelf-closed' : ''}${editing.shelf ? ' shelf-editing' : ''}">
-      ${shelf(subjects, lessons, s, closed)}
-      <div class="desk" id="desk"></div>
-    </div>`;
-  wireShelf(main, go, subjects, s);
+  main.innerHTML = '<div class="binder"><div class="desk" id="desk"></div></div>';
+  // the notebooks are a menu beside the logo, in the top bar
+  const slot = main.parentNode && main.parentNode.querySelector('#nbSwitch');
+  if (slot) slot.innerHTML = switcher(subjects, lessons, s);
 
   const desk = main.querySelector('#desk');
   if (adding) return addSubject(desk, go, subjects);
+  if (editing.shelf) return editNotebooks(desk, go, subjects, s);
   if (checkQ) return checking.view(desk, go, s, sheetId, checkQ, { subjIco });
   if (building) return examgen.view(desk, go, s, { subjIco });
   if (boostOn) return boost.view(desk, go, s, boostOn, { subjIco, lang: langOf(s) });
@@ -102,64 +99,55 @@ async function open(main, go, { subjectId, tab = 'lessons', lessonId, sheetId, c
   return notebookDesk(desk, go, s, lessons.filter(l => l.subjectId === s.id), tab, lessonId);
 }
 
-function shelf(subjects, lessons, active, closed) {
-  const rows = editing.shelf
-    ? subjects.map((x, i) => `
-        <li class="nb-edit" data-id="${x.id}">
-          <div class="nb-edit-top">
-            <button class="swatch" data-color style="background:${x.color}" aria-label="החלפת צבע"></button>
-            <input class="nb-name" value="${esc(x.name)}" aria-label="שם המחברת">
-          </div>
-          <div class="nb-edit-tools">
-            <button class="icon-btn" data-move="-1" aria-label="למעלה" ${i === 0 ? 'disabled' : ''}>${ICON.up}</button>
-            <button class="icon-btn" data-move="1" aria-label="למטה" ${i === subjects.length - 1 ? 'disabled' : ''}>${ICON.down}</button>
-            <button class="mini" data-paper aria-label="סוג הדף">דף ${PAPER_NAME[paperOf(x)]}</button>
-            <button class="mini danger" data-del>מחיקה</button>
-          </div>
-        </li>`).join('')
-    : subjects.map(x => {
-        const n = lessons.filter(l => l.subjectId === x.id).length;
-        return `<li><button class="nb" data-subject="${x.id}" aria-current="${active && active.id === x.id}" title="${esc(x.name)}">${subjIco(x)}<span class="name">${esc(x.name)}</span><span class="n">${n}</span></button></li>`;
-      }).join('');
+function switcher(subjects, lessons, active) {
+  if (!subjects.length) return '';
   return `
-    <aside class="shelf" aria-label="המחברות שלי">
-      <div class="shelf-head">
-        <h2>המחברות שלי</h2><span class="badge-num">${subjects.length}</span>
-        <span class="grow"></span>
-        ${subjects.length && !closed ? `<button class="icon-btn" id="editShelf" aria-pressed="${editing.shelf}" aria-label="${editing.shelf ? 'סיום עריכה' : 'עריכת המחברות'}">${editing.shelf ? ICON.check : ICON.edit}</button>` : ''}
-        ${active && !editing.shelf ? `<button class="icon-btn" id="shelfToggle" aria-expanded="${!closed}" aria-label="${closed ? 'פתיחת המחברות' : 'צמצום המחברות'}">${ICON.sidebar}</button>` : ''}
-      </div>
-      ${subjects.length ? `<ul class="shelf-list">${rows}</ul>` : `<div class="shelf-empty">${ICON.notebook}<p>הקלסר עדיין ריק. בחרי את המקצוע הראשון משמאל כדי להתחיל.</p></div>`}
-      ${editing.shelf ? '<button class="btn primary" id="doneShelf">סיום עריכה</button>'
-        : subjects.length ? `<button class="btn soft" id="newNotebook" title="מחברת חדשה">${ICON.plus}<span>מחברת חדשה</span></button>` : ''}
-      <button class="shelf-foot" data-go="setup">
-        <span>תצורת אייפד</span>
-        <b>הקראה אוטומטית ${state.prefs.auto ? 'מופעלת' : 'כבויה'} · קצב ${state.prefs.rate}</b>
-      </button>
-    </aside>`;
+    <button class="nb-btn" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="nbMenu">
+      ${active ? `${subjIco(active, 'sm')}<span class="nb-btn-name">${esc(active.name)}</span>` : '<span>המחברות שלי</span>'}${ICON.chev}
+    </button>
+    <div class="nb-menu pop-menu" id="nbMenu" role="menu" hidden>
+      ${subjects.map(x => `<button role="menuitem" data-go="subject/${x.id}" ${active && active.id === x.id ? 'aria-current="true"' : ''}>
+        ${subjIco(x, 'sm')}<span class="grow">${esc(x.name)}</span><span class="n">${lessons.filter(l => l.subjectId === x.id).length}</span></button>`).join('')}
+      <div class="menu-sep"></div>
+      <button role="menuitem" data-go="new">${ICON.plus}<span>מחברת חדשה</span></button>
+      <button role="menuitem" id="editShelf">${ICON.edit}<span>עריכת המחברות</span></button>
+    </div>`;
 }
+// the menu's "עריכת המחברות" is wired here, since the bar is drawn by the app
+document.addEventListener('click', e => {
+  if (!e.target.closest('#editShelf')) return;
+  editing.shelf = true;
+  const at = here(), to = at.startsWith('subject/') || at.startsWith('lesson/') ? at : '';
+  if (at === to) window.dispatchEvent(new HashChangeEvent('hashchange')); else location.hash = '#/' + to;
+});
 
-function wireShelf(main, go, subjects, active) {
-  const $ = q => main.querySelector(q);
-  main.querySelectorAll('[data-subject]').forEach(b => b.onclick = () => {
-    if (state.prefs.shelf !== 'closed') { state.prefs.shelf = 'closed'; save(); }
-    go('subject/' + b.dataset.subject);
-  });
-  if ($('#newNotebook')) $('#newNotebook').onclick = () => go('new');
-  if ($('#shelfToggle')) $('#shelfToggle').onclick = () => {
-    state.prefs.shelf = state.prefs.shelf === 'closed' ? 'open' : 'closed';
-    save(); go(here());
-  };
-  const toggleEdit = () => { editing.shelf = !editing.shelf; go(here()); };
-  if ($('#editShelf')) $('#editShelf').onclick = toggleEdit;
-  if ($('#doneShelf')) $('#doneShelf').onclick = toggleEdit;
-
-  main.querySelectorAll('.nb-edit').forEach(row => {
+// renaming, colours, paper, order and deleting notebooks, on the page instead of the old shelf
+function editNotebooks(desk, go, subjects, active) {
+  setTips(['כאן משנים שם, צבע וסוג דף לכל מחברת, ומסדרים את הסדר שלהן בתפריט.']);
+  desk.innerHTML = `
+    <header class="desk-head">
+      <div class="who"><div><h1>עריכת המחברות</h1><p class="sub">שם, צבע, סוג הדף והסדר בתפריט</p></div></div>
+      <div class="head-acts"><button class="btn primary" id="doneShelf">${ICON.check}<span>סיום עריכה</span></button></div>
+    </header>
+    <ul class="nb-edit-list">${subjects.map((x, i) => `
+      <li class="nb-edit" data-id="${x.id}">
+        <div class="nb-edit-top">
+          <button class="swatch" data-color style="background:${x.color}" aria-label="החלפת צבע"></button>
+          <input class="nb-name" value="${esc(x.name)}" aria-label="שם המחברת">
+        </div>
+        <div class="nb-edit-tools">
+          <button class="icon-btn" data-move="-1" aria-label="למעלה" ${i === 0 ? 'disabled' : ''}>${ICON.up}</button>
+          <button class="icon-btn" data-move="1" aria-label="למטה" ${i === subjects.length - 1 ? 'disabled' : ''}>${ICON.down}</button>
+          <button class="mini" data-paper aria-label="סוג הדף">דף ${PAPER_NAME[paperOf(x)]}</button>
+          <button class="mini danger" data-del>מחיקת המחברת</button>
+        </div>
+      </li>`).join('')}</ul>`;
+  desk.querySelector('#doneShelf').onclick = () => { editing.shelf = false; go(here()); };
+  desk.querySelectorAll('.nb-edit').forEach(row => {
     const x = subjects.find(v => v.id === row.dataset.id);
     row.querySelector('.nb-name').addEventListener('input', e => {
       x.name = e.target.value.trim() || x.name;
       db.put('subjects', x);
-      if (active && active.id === x.id) main.querySelector('.desk-head h1').textContent = x.name;
     });
     row.querySelector('[data-color]').onclick = async () => {
       x.color = AVATAR_COLORS[(AVATAR_COLORS.indexOf(x.color) + 1) % AVATAR_COLORS.length];
@@ -175,7 +163,7 @@ function wireShelf(main, go, subjects, active) {
       for (const [k, v] of list.entries()) if (v.order !== k) { v.order = k; await db.put('subjects', v); }
       go(here());
     });
-    twoTap(row.querySelector('[data-del]'), 'בטוח?', async () => {
+    twoTap(row.querySelector('[data-del]'), 'בטוח? יימחקו כל הדפים', async () => {
       await db.deleteSubject(x.id);
       if (subjects.length === 1) editing.shelf = false;
       go(active && active.id === x.id ? '' : here());
@@ -277,28 +265,26 @@ async function notebookDesk(desk, go, s, lessons, tab, lessonId) {
   const approved = lessons.filter(l => l.status === 'approved').length;
   const units = unitsOf(lessons).filter(Boolean).length;
   const toc = tab === 'contents', src = tab === 'sources', kind = { practice: 'homework', exams: 'exam' }[tab];
-  const title = { contents: 'תוכן המחברת – ', practice: 'תרגילים ותרגול בבית – ', exams: 'הכנה למבחן – ', sources: 'מקורות עזר פתוחים – ' }[tab] || '';
   const sub = src ? 'הסברים קצרים, סרטונים עם כתוביות ותרגול נוסף ממקורות פתוחים ואמינים'
     : tab === 'exams' ? 'צילום דפי תרגול ותרגול שאלה אחר שאלה'
     : tab === 'practice' ? 'תרגילי בית: מקלידים, כותבים בעט או מכתיבים את התשובות'
     : lessons.length ? `${toc && units ? count(units, 'יחידת לימוד', 'יחידות לימוד') + ' · ' : ''}${count(lessons.length, 'דף שיעור', 'דפי שיעור')} · ${approved} מאושרים` : 'עוד אין דפי שיעור';
+  // one row: the notebook's parts, and this part's own action on the left
   desk.innerHTML = `
-    <header class="desk-head">
-      <div class="who">${subjIco(s, 'lg')}<div><h1>${title}${esc(s.name)}</h1><p class="sub">${sub}</p></div></div>
+    <div class="nb-row">
+      <div class="subtabs" role="tablist" aria-label="חלקי המחברת ${esc(s.name)}">${SUBTABS.map(([id, label]) =>
+        `<button class="subtab" role="tab" data-tab="${id}" aria-selected="${id === tab}">${label}</button>`).join('')}</div>
       <div class="head-acts">
-        ${toc && lessons.length ? `<button class="btn soft" id="readToc">${ICON.speaker}<span>הקראת תוכן העניינים</span></button>` : ''}
-        ${src ? sources.headButtons() : kind ? sheets.headButtons(kind) : `<button class="btn primary" id="newLesson">${ICON.noteAdd}<span>פתיחת דף שיעור חדש</span></button>`}
+        ${toc && lessons.length ? `<button class="btn soft" id="readToc">${ICON.speaker}<span>הקראת התוכן</span></button>` : ''}
+        ${src ? sources.headButtons() : kind ? sheets.headButtons(kind) : `<button class="btn primary" id="newLesson">${ICON.noteAdd}<span>דף שיעור חדש</span></button>`}
       </div>
-    </header>
-    <div class="subtabs" role="tablist" aria-label="חלקי המחברת">${SUBTABS.map(([id, label]) =>
-      `<button class="subtab" role="tab" data-tab="${id}" aria-selected="${id === tab}">${label}</button>`).join('')}</div>
-    <div id="tabBody"></div>
-    <div class="nav"><button class="btn ghost" id="delSubject">מחיקת המחברת</button></div>`;
+    </div>
+    ${toc || kind || src ? `<p class="nb-sub">${sub}</p>` : ''}
+    <div id="tabBody"></div>`;
 
   desk.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => go(`subject/${s.id}/${b.dataset.tab}`));
   const nl = desk.querySelector('#newLesson');
   if (nl) nl.onclick = async () => go('lesson/' + (await newLesson(s, lessons)).id);
-  twoTap(desk.querySelector('#delSubject'), 'בטוח? יימחקו כל הדפים במחברת', async () => { await db.deleteSubject(s.id); go(''); });
 
   const body = desk.querySelector('#tabBody');
   if (tab === 'contents') return contentsTab(body, go, s, lessons, desk.querySelector('#readToc'));
@@ -485,119 +471,64 @@ async function contentsTab(body, go, s, lessons, readBtn) {
   draw();
 }
 
-// ---------- class lessons: the list, and the open lesson beside it ----------
+// ---------- class lessons: one lesson across the page; the others are a menu and two arrows ----------
 async function lessonsTab(body, go, s, lessons, lessonId) {
   const items = await db.all('items');
   const pagesOf = id => items.filter(i => i.lessonId === id && i.type === 'notebook');
-  const blocksOf = l => pagesOf(l.id).flatMap(it => it.state.blocks || []);
-  // what is on the page, in a few words: "טקסט + שרטוט"
-  const contents = l => {
-    const bs = blocksOf(l);
-    const parts = [bs.some(b => b.type === 'scan') && 'דף סרוק', bs.some(b => (b.type || 'text') === 'text' && b.text.trim()) && 'טקסט', bs.some(b => b.type === 'draw' && b.strokes?.length) && 'שרטוט'].filter(Boolean);
-    return parts.join(' + ') || 'ריק';
-  };
   const cur = lessons.find(l => l.id === lessonId) || lessons[0];
   setTips(cur
-    ? ['הכל נשמר לבד בזמן שאת כותבת.', 'כשהדף מוכן, מקשיבים לו ולוחצים על "אישור שיעור". אם משנים אחר כך, הוא חוזר להמתין לאישור.']
+    ? ['הכל נשמר לבד בזמן שאת כותבת.', 'החיצים ליד שם השיעור עוברים לשיעור הקודם או הבא. כל השיעורים נמצאים ב"תוכן המחברת".', 'כשהדף מוכן, מקשיבים לו ולוחצים על "אישור שיעור".']
     : ['לוחצים על "דף שיעור חדש" וכותבים או מכתיבים מה למדתם היום.']);
-
-  const closed = !editing.lessons && state.prefs.pages === 'closed';
-  const card = l => {
-    return `<button class="lcard" data-lesson="${l.id}" aria-current="${cur && cur.id === l.id}" title="${esc(l.name)}">
-      <span class="top"><span class="t">${esc(l.name)}</span>${statusBadge(l)}</span>
-      <span class="bottom"><span>${contents(l)}</span><span class="d">${shortDate(l.createdAt)}</span></span>
-    </button>`;
-  };
-  const editCard = (l, i) => `
-    <div class="lcard editing" data-edit="${l.id}">
-      <input class="lname" value="${esc(l.name)}" aria-label="שם הדף">
-      <div class="nb-edit-tools">
-        <button class="icon-btn" data-move="-1" aria-label="קודם" ${i === 0 ? 'disabled' : ''}>${ICON.up}</button>
-        <button class="icon-btn" data-move="1" aria-label="הבא" ${i === lessons.length - 1 ? 'disabled' : ''}>${ICON.down}</button>
-        <span class="grow"></span>
-        <button class="mini danger" data-del>מחיקה</button>
-      </div>
-    </div>`;
-
-  body.innerHTML = `
-    <div class="lessons-layout${closed ? ' pages-closed' : ''}">
-      <section class="lesson-side" aria-label="דפי שיעור">
-        <div class="list-head">
-          <h3>דפי השיעור</h3>${lessons.length ? `<span class="badge-num">${lessons.length}</span>` : ''}
-          <span class="grow"></span>
-          ${lessons.length ? `<button class="icon-btn" id="editPages" ${closed ? 'hidden' : ''} aria-pressed="${editing.lessons}" aria-label="${editing.lessons ? 'סיום עריכה' : 'עריכת הדפים'}">${editing.lessons ? ICON.check : ICON.edit}</button>` : ''}
-          ${lessons.length && !editing.lessons ? `<button class="icon-btn" id="pagesToggle" aria-expanded="${!closed}" aria-label="${closed ? 'הצגת הדפים' : 'צמצום הדפים'}" title="${closed ? 'הצגת הדפים' : 'צמצום הדפים'}">${ICON.sidebar}</button>` : ''}
-        </div>
-        <div class="lesson-list">
-          ${lessons.length ? lessons.map(editing.lessons ? editCard : card).join('') : sayLine('עוד אין דפי שיעור במחברת הזו.', 'p', 'empty')}
-        </div>
-      </section>
-      <div id="sheet"></div>
-    </div>`;
-  body.querySelectorAll('[data-lesson]').forEach(b => b.onclick = () => go('lesson/' + b.dataset.lesson));
-  const layout = body.querySelector('.lessons-layout');
-  const toggle = body.querySelector('#pagesToggle');
-  const setPages = open => {
-    state.prefs.pages = open ? 'open' : 'closed'; save();
-    layout.classList.toggle('pages-closed', !open);
-    toggle.setAttribute('aria-expanded', open);
-    toggle.title = open ? 'צמצום הדפים' : 'הצגת הדפים';
-    toggle.setAttribute('aria-label', toggle.title);
-    const ed = body.querySelector('#editPages');
-    if (ed) ed.hidden = !open;
-  };
-  if (toggle) toggle.onclick = () => setPages(layout.classList.contains('pages-closed'));
-  const ed = body.querySelector('#editPages');
-  if (ed) ed.onclick = () => { editing.lessons = !editing.lessons; go(here()); };
-
-  body.querySelectorAll('[data-edit]').forEach(row => {
-    const l = lessons.find(v => v.id === row.dataset.edit);
-    row.querySelector('.lname').addEventListener('input', e => {
-      l.name = e.target.value.trim() || l.name;
-      db.put('lessons', l);
-      if (cur && cur.id === l.id) { const f = body.querySelector('#lessonName'); if (f) f.value = l.name; }
-    });
-    row.querySelectorAll('[data-move]').forEach(b => b.onclick = async () => {
-      const list = [...lessons], i = list.indexOf(l), j = i + Number(b.dataset.move);
-      [list[i], list[j]] = [list[j], list[i]];
-      for (const [k, v] of list.entries()) if (v.order !== k) { v.order = k; await db.put('lessons', v); }
-      go(here());
-    });
-    twoTap(row.querySelector('[data-del]'), 'בטוח?', async () => {
-      await db.deleteLesson(l.id);
-      if (lessons.length === 1) editing.lessons = false;
-      go(cur && cur.id === l.id ? 'subject/' + s.id : here());
-    });
-  });
-
-  const sheetEl = body.querySelector('#sheet');
   if (!cur) {
-    sheetEl.innerHTML = `<section class="soon-card">${sayLine('בכל שיעור פותחים דף חדש. אפשר לכתוב, להכתיב, ואחר כך להקשיב ולאשר.', 'p', 'why')}</section>`;
+    body.innerHTML = `<section class="soon-card">${sayLine('בכל שיעור פותחים דף חדש. אפשר לכתוב, להכתיב, ואחר כך להקשיב ולאשר.', 'p', 'why')}</section>`;
     return;
   }
+  body.innerHTML = '<div id="sheet"></div>';
   // a lesson keeps its writing in one notebook page
   let page = pagesOf(cur.id)[0];
   if (!page) page = await db.put('items', { id: db.uid(), lessonId: cur.id, type: 'notebook', title: cur.name, state: notebook.create(paperOf(s)), createdAt: Date.now(), updatedAt: Date.now() });
-  return lessonSheet(sheetEl, go, s, cur, page, body.querySelector(`[data-lesson="${cur.id}"]`));
+  return lessonSheet(body.querySelector('#sheet'), go, s, cur, page, lessons);
 }
 
-function lessonSheet(el, go, s, l, page, card) {
+function lessonSheet(el, go, s, l, page, lessons) {
+  // the list is newest first: the earlier lesson is the next one in it
+  const at = lessons.indexOf(l), earlier = lessons[at + 1], later = lessons[at - 1];
+  const opt = x => `<button role="menuitem" data-go="lesson/${x.id}" ${x === l ? 'aria-current="true"' : ''}>
+    <span class="grow">${esc(x.name)}</span>${x.status === 'approved' ? '<span class="st ok">מאושר</span>' : '<span class="st warn">ממתין</span>'}</button>`;
   el.innerHTML = `
     <article class="sheet" aria-label="${esc(l.name)}">
       <header class="sheet-head">
-        <div class="sheet-title">
-          <input class="title-input" id="lessonName" value="${esc(l.name)}" aria-label="שם השיעור">
-          <p class="sub">${esc(s.name)} <span class="saved" id="saved" aria-live="polite"></span></p>
+        <div class="lesson-nav">
+          <button class="icon-btn" ${earlier ? `data-go="lesson/${earlier.id}"` : 'disabled'} aria-label="השיעור הקודם">${ICON.chev}</button>
+          <div class="pop-wrap">
+            <button class="lesson-pick" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="lessonMenu">
+              <span class="lesson-pick-name" id="lessonTitle">${esc(l.name)}</span>${ICON.chev}
+            </button>
+            <div class="lesson-menu pop-menu" id="lessonMenu" role="menu" hidden>
+              ${lessons.map(opt).join('')}
+              <div class="menu-sep"></div>
+              <button role="menuitem" data-go="subject/${s.id}/contents">${ICON.notes}<span>כל השיעורים בתוכן המחברת</span></button>
+            </div>
+          </div>
+          <button class="icon-btn" ${later ? `data-go="lesson/${later.id}"` : 'disabled'} aria-label="השיעור הבא">${ICON.chev}</button>
+          <span id="statusBadge"></span>
+          <span class="saved" id="saved" aria-live="polite"></span>
         </div>
         <div class="actions">
-          <button class="act lead" id="readAll">${ICON.speaker}<span>הקראת הדף</span></button>
+          <button class="act lead" id="readAll">${ICON.speaker}<span>הקראה</span></button>
           <button class="act" id="recNote"><span class="rec">${ICON.mic}</span><span>הכתבה</span></button>
-          <span class="act-sep" aria-hidden="true"></span>
-          <button class="act" id="addDraw">${ICON.noteAdd}<span>דף ${PAPER_NAME[paperOf(s)]}</span></button>
-          <label class="act" id="addScan">${ICON.camera}<span>דף מצולם</span><input type="file" accept="image/*" hidden></label>
-          <span class="act-sep" aria-hidden="true"></span>
           ${reading.picker(reading.readOf(s), s.name)}
-          <button class="icon-btn" id="full" aria-pressed="false"></button>
+          <div class="pop-wrap">
+            <button class="icon-btn more-btn" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu" aria-label="עוד אפשרויות לדף">⋯</button>
+            <div class="more-menu pop-menu" id="moreMenu" role="menu" hidden>
+              <label class="menu-field"><span class="muted-sm">שם השיעור</span><input class="title-input" id="lessonName" value="${esc(l.name)}"></label>
+              <button role="menuitem" id="addDraw">${ICON.noteAdd}<span>דף ${PAPER_NAME[paperOf(s)]} לכתיבה בעט</span></button>
+              <label role="menuitem" class="menu-file" id="addScan">${ICON.camera}<span>דף מצולם</span><input type="file" accept="image/*" hidden></label>
+              <button role="menuitem" id="full"></button>
+              <div class="menu-sep"></div>
+              <button id="delLesson" class="menu-danger">מחיקת הדף</button>
+            </div>
+          </div>
         </div>
       </header>
       <div id="pageBody"></div>
@@ -616,7 +547,7 @@ function lessonSheet(el, go, s, l, page, card) {
     const ok = l.status === 'approved';
     approveBtn.className = 'btn ' + (ok ? 'approved' : 'primary');
     approveBtn.innerHTML = `${ICON.checkCircle}<span>${ok ? 'השיעור מאושר' : 'אישור שיעור'}</span>`;
-    if (card) card.querySelector('.badge').outerHTML = statusBadge(l);
+    el.querySelector('#statusBadge').innerHTML = statusBadge(l);
   };
   showStatus();
 
@@ -626,8 +557,7 @@ function lessonSheet(el, go, s, l, page, card) {
   const showFull = on => {
     document.body.classList.toggle('focus', on);
     fullBtn.setAttribute('aria-pressed', on);
-    fullBtn.innerHTML = on ? ICON.shrink : ICON.expand;
-    fullBtn.setAttribute('aria-label', on ? 'יציאה ממסך מלא' : 'מסך מלא');
+    fullBtn.innerHTML = `${on ? ICON.shrink : ICON.expand}<span>${on ? 'יציאה ממסך מלא' : 'מסך מלא'}</span>`;
   };
   const nativeFull = () => document.fullscreenElement || document.webkitFullscreenElement;
   const setFull = on => {
@@ -669,7 +599,7 @@ function lessonSheet(el, go, s, l, page, card) {
   const ctl = notebook.mount(pageBody, page, { save: st => { page.state = st; persist(); }, name: l.name, paper: paperOf(s), lang: langOf(s) });
   el.querySelector('#lessonName').addEventListener('input', e => {
     l.name = e.target.value.trim() || `שיעור ${fmtDate(l.createdAt)}`;
-    if (card) card.querySelector('.t').textContent = l.name;
+    el.querySelector('#lessonTitle').textContent = l.name;
     persist();
   });
   const offLook = reading.bindPicker(el, look, r => {
@@ -698,6 +628,11 @@ function lessonSheet(el, go, s, l, page, card) {
     try { await ctl.addScan(f); } catch (e) { savedEl.textContent = 'לא הצלחתי לפתוח את התמונה. נסי תמונה אחרת.'; }
   };
   el.querySelector('#recNote').onclick = () => ctl.dictate();
+  twoTap(el.querySelector('#delLesson'), 'בטוח? לוחצים שוב למחיקה', async () => {
+    gone = true; clearTimeout(t); t = null;
+    await db.deleteLesson(l.id);
+    go(later || earlier ? 'lesson/' + (later || earlier).id : 'subject/' + s.id + '/contents');
+  });
   // homework from this lesson: a sheet that remembers where it came from, for the teacher's questions
   el.querySelector('#boostLesson').onclick = () => sources.openBoost(s, sources.topicOfLesson(s, l), go);
   el.querySelector('#makeHomework').onclick = async () => go('sheet/' + (await sheets.create(s, 'homework', { fromLesson: l, title: 'תרגיל בית – ' + l.name })).id);
