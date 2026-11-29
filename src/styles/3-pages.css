@@ -153,3 +153,12 @@
 }
 .width i { width: var(--d); height: var(--d); border-radius: 999px; background: var(--fg); }
 .width[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }
+
+/* the small bar under a shape picked up with the shapes tool */
+.shape-bar {
+  position: absolute; z-index: 3; display: flex; align-items: center; gap: 6px; padding: 6px;
+  border-radius: var(--r-md); background: var(--surface-high); border: 1px solid var(--line); box-shadow: 0 8px 20px rgba(0, 0, 0, .35);
+}
+.shape-bar[hidden] { display: none; }
+.shape-bar .mini { min-width: 44px; min-height: 44px; font-size: 18px; }
+.shape-bar .shape-name { padding-inline: 6px; font-size: 17px; font-weight: 600; white-space: nowrap; }

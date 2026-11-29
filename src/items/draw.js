@@ -8,6 +8,9 @@
 //           { t, kind: 'circle', x, y, r, c, w }
 //           { t, kind: 'angle', x, y, ax, ay, bx, by, c }    vertex, a point on each arm
 //           { t, kind: 'axes', x, y }
+//           { t, kind: 'shape', shape, n?, x, y, rx, ry, rot, c, w }   a shape that stays a shape: moved,
+//             sized and turned after it is drawn. x, y its centre, rx, ry half its width and height,
+//             rot how far it is turned (radians), n the sides of a regular polygon
 // Positions, the text size and the paper's lines are all shares of the page's width, so text and
 // drawing stay together when the page is shown larger (full screen) or smaller (iPad portrait).
 
@@ -38,8 +41,21 @@ const RULERS = {
   tri: ['משולש', '<path d="M32 5 56 35H8z"/><path d="M32 16 43 30H21z" opacity=".55"/>'],
   rtri: ['משולש ישר זווית', '<path d="M12 6v28h40z"/><path d="M12 26h8v8" opacity=".7"/>'],
 };
+// the shapes, in the shapes button's menu; a polygon's sides change once it is on the page
+const SHAPES = {
+  square: ['ריבוע', '<rect x="18" y="6" width="28" height="28" rx="1"/>'],
+  rect: ['מלבן', '<rect x="8" y="10" width="48" height="22" rx="1"/>'],
+  tri: ['משולש', '<path d="M32 5 54 35H10z"/>'],
+  rtri: ['משולש ישר זווית', '<path d="M12 5v30h40z"/><path d="M12 28h7v7" opacity=".7"/>'],
+  circle: ['עיגול', '<circle cx="32" cy="20" r="15"/>'],
+  ellipse: ['אליפסה', '<ellipse cx="32" cy="20" rx="24" ry="13"/>'],
+  poly: ['מצולע', '<path d="M24 6h16l8 14-8 14H24l-8-14z"/>'],
+};
+const SHAPES_ICON = '<rect x="3" y="11" width="9" height="9" rx="1"/><circle cx="16.5" cy="7.5" r="4.5"/><path d="M15 20l3.5-6 3.5 6z"/>';
+const POLY = { 5: 'מחומש', 6: 'משושה', 7: 'משובע', 8: 'מתומן' };
+const EVEN = ['square', 'circle', 'poly'];  // as wide as they are tall
 const SETS = {
-  grid: { write: ['type', 'eraser', 'marker', 'pencil'], rulers: ['ruler', 'protractor', 'tri', 'rtri'], extra: ['compass', 'axes'], calc: true },
+  grid: { write: ['type', 'eraser', 'marker', 'pencil'], rulers: ['ruler', 'protractor', 'tri', 'rtri'], extra: ['compass', 'axes'], calc: true, shapes: true },
   lines: { write: ['type', 'eraser', 'marker', 'pencil'], rulers: ['ruler'], extra: [], calc: false },
 };
 // a pencil comes in lead sizes, as mechanical pencils do: 0.3, 0.5, 0.7 and 0.9 mm on an A4-wide page,
@@ -58,6 +74,7 @@ const HINTS = {
   rtri: 'לוחצים בפינה של הזווית הישרה ומותחים אל הפינה שמולה.',
   compass: 'לוחצים במרכז ומותחים עד שהעיגול בגודל הנכון.',
   axes: 'לוחצים במקום שבו תהיה ראשית הצירים.',
+  shapes: 'מותחים צורה על הדף, ולוחצים עליה כדי לשנות אותה.',
 };
 const toolSvg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const CARET = '<svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5z" fill="currentColor"/></svg>';
@@ -67,7 +84,7 @@ const LEVELS = { marker: ['דק', 'בינוני', 'עבה', 'עבה מאוד'], 
 const rulerSvg = d => `<svg viewBox="0 0 64 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
 // one pen for the lesson, one undo list across its pages
-const pen = { tool: 'type', ruler: 'ruler', c: INKS[0], wi: 1 };
+const pen = { tool: 'type', ruler: 'ruler', shape: 'rect', c: INKS[0], wi: 1 };
 const sheets = new Set();
 const history = [], redos = [];  // each step: { b, undo, redo }, b being the page it changed
 const redrawers = new Map();  // page → its current redraw, so undo still works after the page is redrawn
@@ -157,6 +174,13 @@ export const toolbarHTML = (subjectPaper, { lang = 'he' } = {}) => {
             <div class="ruler-grid">${set.rulers.map(r => `<button role="menuitemradio" data-pick="${r}">${rulerSvg(RULERS[r][1])}<span>${RULERS[r][0]}</span></button>`).join('')}</div>
           </div>` : ''}
         </div>
+        ${set.shapes ? `<div class="ruler-pick shape-pick">
+          <button class="tool" data-shapes aria-haspopup="menu" aria-expanded="false"><span class="sico"></span><span class="sname"></span>${CARET}</button>
+          <div class="ruler-menu" role="menu" aria-label="בחירת צורה" hidden>
+            <div class="ruler-menu-head"><span>צורות</span><span class="muted-sm">לחיצה ארוכה</span></div>
+            <div class="ruler-grid">${Object.entries(SHAPES).map(([k, v]) => `<button role="menuitemradio" data-shape="${k}">${rulerSvg(v[1])}<span>${v[0]}</span></button>`).join('')}</div>
+          </div>
+        </div>` : ''}
         ${set.extra.map(btn).join('')}
         <button class="tool undo" data-undo title="ביטול">${ICON.undo}<span>ביטול</span></button>
         <button class="tool redo" data-redo title="ביצוע שוב">${ICON.undo}<span>ביצוע שוב</span></button>
@@ -195,6 +219,17 @@ function markToolbar() {
   const rb = toolbar.querySelector('[data-ruler]');
   rb.setAttribute('aria-pressed', isRuler(pen.tool));
   rb.querySelector('.rname').textContent = { ruler: 'סרגל', rtri: 'ישר זווית' }[pen.ruler] || RULERS[pen.ruler][0];
+  const sb = toolbar.querySelector('[data-shapes]');
+  if (sb) {
+    // in hand, the button shows the shape it draws, in picture and in words
+    const on = pen.tool === 'shapes', ico = on ? 'shape:' + pen.shape : 'shapes';
+    sb.setAttribute('aria-pressed', on);
+    sb.setAttribute('aria-label', on ? 'צורות: ' + SHAPES[pen.shape][0] : 'צורות');
+    const slot = sb.querySelector('.sico');
+    if (slot.dataset.ico !== ico) { slot.dataset.ico = ico; slot.innerHTML = on ? rulerSvg(SHAPES[pen.shape][1]) : toolSvg(SHAPES_ICON); }
+    sb.querySelector('.sname').textContent = on ? ({ rtri: 'ישר זווית' }[pen.shape] || SHAPES[pen.shape][0]) : 'צורות';
+    toolbar.querySelectorAll('[data-shape]').forEach(x => x.setAttribute('aria-checked', x.dataset.shape === pen.shape));
+  }
   toolbar.querySelector('[data-undo]').disabled = !history.length;
   toolbar.querySelector('[data-redo]').disabled = !redos.length;
 }
@@ -221,7 +256,7 @@ export function bindToolbar(el, subjectPaper) {
   toolbar = el;
   const set = SETS[subjectPaper] || SETS.lines;
   if (!set.rulers.includes(pen.ruler)) pen.ruler = 'ruler';
-  if (![...set.write, ...set.rulers, ...set.extra].includes(pen.tool)) pen.tool = 'type';
+  if (![...set.write, ...set.rulers, ...set.extra, ...(set.shapes ? ['shapes'] : [])].includes(pen.tool)) pen.tool = 'type';
   el.querySelectorAll('[data-tool]').forEach(x => x.onclick = () => { pen.tool = x.dataset.tool; markAll(); });
   el.querySelectorAll('[data-ink]').forEach(x => x.onclick = () => { pen.c = x.dataset.ink; if (pen.tool === 'type' || pen.tool === 'eraser') pen.tool = 'pencil'; markAll(); });
   el.querySelector('[data-undo]').onclick = () => { const st = history.pop(); if (st) { st.undo(); redos.push(st); } markToolbar(); };
@@ -242,6 +277,12 @@ export function bindToolbar(el, subjectPaper) {
     pen.tool = pen.ruler; markAll();
   });
   el.querySelectorAll('[data-pick]').forEach(x => x.onclick = () => { pen.ruler = pen.tool = x.dataset.pick; rulers(false); markAll(); });
+  // the shapes button works like the measuring one: a tap picks it up, a tap on it in hand opens the shapes
+  const shapeBtn = el.querySelector('[data-shapes]');
+  if (shapeBtn) {
+    const shapes = menuButton(shapeBtn, open => { if (pen.tool === 'shapes') return open(); pen.tool = 'shapes'; markAll(); });
+    el.querySelectorAll('[data-shape]').forEach(x => x.onclick = () => { pen.shape = x.dataset.shape; pen.tool = 'shapes'; shapes(false); markAll(); });
+  }
   // the dictionary: a tap opens it, in the notebook's own language to begin with; a tap while it is
   // open, or a long press, offers the other dictionary
   const db = el.querySelector('[data-dict]');
@@ -269,6 +310,30 @@ function triPoints(st) {
   return [[st.x1, st.y1], [st.x2, st.y2], [mx + px, my + py]];
 }
 const deg = r => r * 180 / Math.PI;
+// a shape's corners in its own frame, before it is turned, as shares of its half-width and half-height.
+// The right angle sits at the bottom corner; a polygon stands on a flat side.
+function corners(st) {
+  if (st.shape === 'tri') return [[0, -1], [1, 1], [-1, 1]];
+  if (st.shape === 'rtri') return [[-1, -1], [-1, 1], [1, 1]];
+  if (st.shape === 'poly') return Array.from({ length: st.n }, (_, k) => {
+    const a = Math.PI / 2 + Math.PI / st.n + 2 * Math.PI * k / st.n;
+    return [Math.cos(a), Math.sin(a)];
+  });
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+}
+// from the shape's frame to the page, and a point on the page to the shape's frame (not scaled)
+const toPage = (st, [u, v]) => {
+  const c = Math.cos(st.rot || 0), n = Math.sin(st.rot || 0), x = u * st.rx, y = v * st.ry;
+  return [st.x + x * c - y * n, st.y + x * n + y * c];
+};
+const turn = ([x, y], r) => [x * Math.cos(r) - y * Math.sin(r), x * Math.sin(r) + y * Math.cos(r)];
+const toShape = (st, [px, py]) => turn([px - st.x, py - st.y], -(st.rot || 0));
+// a new shape over the box from one corner to the other; a square, a circle and a polygon stay even
+function boxShape(st, [x1, y1], [x2, y2]) {
+  let dx = x2 - x1, dy = y2 - y1;
+  if (EVEN.includes(st.shape)) { const m = Math.max(Math.abs(dx), Math.abs(dy)); dx = (Math.sign(dx) || 1) * m; dy = (Math.sign(dy) || 1) * m; }
+  return Object.assign(st, { x: +(x1 + dx / 2).toFixed(4), y: +(y1 + dy / 2).toFixed(4), rx: +Math.abs(dx / 2).toFixed(4), ry: +Math.abs(dy / 2).toFixed(4) });
+}
 function paint(g, st, s, H) {
   g.globalCompositeOperation = st.erase ? 'destination-out' : 'source-over';
   g.globalAlpha = st.a || 1;
@@ -290,6 +355,16 @@ function paint(g, st, s, H) {
       const sx = Math.sign(st.x2 - st.x1) || 1, sy = Math.sign(st.y2 - st.y1) || 1;
       g.lineWidth = s * 0.002;
       g.beginPath(); g.moveTo(st.x1 * s + sx * k, st.y1 * s); g.lineTo(st.x1 * s + sx * k, st.y1 * s + sy * k); g.lineTo(st.x1 * s, st.y1 * s + sy * k); g.stroke();
+    }
+  } else if (st.kind === 'shape') {
+    g.beginPath();
+    if (st.shape === 'circle' || st.shape === 'ellipse') g.ellipse(st.x * s, st.y * s, st.rx * s, st.ry * s, st.rot || 0, 0, Math.PI * 2);
+    else corners(st).forEach((p, k) => { const [x, y] = toPage(st, p); k ? g.lineTo(x * s, y * s) : g.moveTo(x * s, y * s); });
+    g.closePath(); g.stroke();
+    if (st.shape === 'rtri' && st.rx && st.ry) {  // the little square in the right angle
+      const k = Math.min(SQ, st.rx * 2 / 3, st.ry * 2 / 3), u = -1 + k / st.rx, v = 1 - k / st.ry;
+      g.lineWidth = s * 0.002;
+      g.beginPath(); [[u, 1], [u, v], [-1, v]].forEach((p, i) => { const [x, y] = toPage(st, p); i ? g.lineTo(x * s, y * s) : g.moveTo(x * s, y * s); }); g.stroke();
     }
   } else if (st.kind === 'circle') {
     g.beginPath(); g.arc(st.x * s, st.y * s, st.r * s, 0, Math.PI * 2); g.stroke();
@@ -363,6 +438,11 @@ export function mount(box, b, { save }) {
   const cv = wrap.querySelector('canvas'), ctx = cv.getContext('2d');
   const ta = wrap.querySelector('textarea');
   let w = 0, h = 0, live = null, arm = null;
+  // the shape picked up with the shapes tool, and what the finger or Pencil is doing to it now
+  let sel = null, edit = null;
+  const bar = document.createElement('div');
+  bar.className = 'shape-bar'; bar.hidden = true;
+  wrap.append(bar);
   // the one pointer drawing now: another finger or a resting hand never joins or replaces its line,
   // but the Pencil arriving while a finger draws takes over (that finger was a palm after all)
   let by = null;
@@ -401,6 +481,10 @@ export function mount(box, b, { save }) {
       }
       if (live.kind === 'circle') label(ctx, 'רדיוס ' + len(live.r, 0), live.x * w, (live.y - live.r) * w - 14, w * 0.024, live.c);
     }
+    if (sel && !b.strokes.includes(sel)) sel = null;  // undone or cleared away
+    if (edit?.mode === 'new') shapeLabel(edit.sh);
+    if (sel) drawSel();
+    placeBar();
     if (arm) {
       const base = Math.atan2(arm.ay - arm.y, arm.ax - arm.x);
       const side = live && live.kind === 'angle' ? Math.sign(Math.sin(Math.atan2(live.by - live.y, live.bx - live.x) - base)) || 1 : -1;
@@ -408,6 +492,134 @@ export function mount(box, b, { save }) {
       if (!live) { ctx.strokeStyle = pen.c; ctx.lineWidth = w * 0.004; ctx.beginPath(); ctx.moveTo(arm.x * w, arm.y * w); ctx.lineTo(arm.ax * w, arm.ay * w); ctx.stroke(); }
     }
   };
+  // ---------- shapes ----------
+  const HANDLE = 22, TURN = 40;  // px: how near a handle a touch counts, and how far above the shape the turning one sits
+  // the turning handle sits above the shape, or under it when above would be off the page
+  const turnSide = sh => { if (edit?.mode === 'turn' && edit.sh === sh) return -edit.side; const [, dy] = turn([0, -sh.ry - TURN / w], sh.rot || 0); return (sh.y + dy) * w < 16 ? 1 : -1; };
+  const turnPoint = sh => { const [dx, dy] = turn([0, turnSide(sh) * (sh.ry + TURN / w)], sh.rot || 0); return [sh.x + dx, sh.y + dy]; };
+  const handles = sh => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(c => ({ c, p: toPage(sh, c) }));
+  const near = (a, q) => Math.hypot(a[0] - q[0], a[1] - q[1]) * w < HANDLE;
+  const inside = (sh, q) => { const [u, v] = toShape(sh, q), pad = 10 / w; return Math.abs(u) <= sh.rx + pad && Math.abs(v) <= sh.ry + pad; };
+  const shapeAt = q => b.strokes.slice().reverse().find(st => st.kind === 'shape' && inside(st, q));
+  const keep = sh => ({ x: sh.x, y: sh.y, rx: sh.rx, ry: sh.ry, rot: sh.rot, c: sh.c, w: sh.w, n: sh.n });
+  const degOf = sh => Math.round(((deg(sh.rot || 0) % 360) + 360) % 360);
+  // the size while it is being drawn or stretched, counted in squares like the ruler
+  const shapeLabel = sh => {
+    const text = sh.shape === 'circle' ? 'רדיוס ' + len(sh.rx, 0) : sh.shape === 'poly' ? 'צלע ' + len(2 * sh.rx * Math.sin(Math.PI / sh.n), 0)
+      : len(2 * sh.rx, 0).split(' ')[0] + ' × ' + len(2 * sh.ry, 0);
+    const [x, y] = toPage(sh, [0, 1]);
+    label(ctx, text, x * w, y * w + 26, w * 0.022, sh.c);
+  };
+  // the picked-up shape: a dashed frame, a handle at each corner to stretch it and one above it to turn it
+  function drawSel() {
+    const sh = sel, f = handles(sh), tp = turnPoint(sh), top = toPage(sh, [0, turnSide(sh)]);
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    ctx.strokeStyle = '#A5ACFF'; ctx.lineWidth = 1.5; ctx.setLineDash([6, 5]);
+    ctx.beginPath(); f.forEach(({ p }, k) => k ? ctx.lineTo(p[0] * w, p[1] * w) : ctx.moveTo(p[0] * w, p[1] * w)); ctx.closePath();
+    ctx.moveTo(top[0] * w, top[1] * w); ctx.lineTo(tp[0] * w, tp[1] * w); ctx.stroke();
+    ctx.setLineDash([]);
+    const dot = ([x, y], r) => { ctx.beginPath(); ctx.arc(x * w, y * w, r, 0, Math.PI * 2); ctx.fillStyle = '#F1F5F9'; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#5B5CE6'; ctx.stroke(); };
+    f.forEach(({ p }) => dot(p, 9));
+    dot(tp, 11);
+    // the turning arrow inside the top handle
+    ctx.beginPath(); ctx.arc(tp[0] * w, tp[1] * w, 5, -Math.PI * 0.9, Math.PI * 0.4); ctx.lineWidth = 2; ctx.stroke();
+    ctx.restore();
+    if (edit?.mode === 'turn') label(ctx, degOf(sh) + '°', tp[0] * w, tp[1] * w - 24, w * 0.022, sh.c);
+    if (edit?.mode === 'size') shapeLabel(sh);
+  }
+  // the small bar under the picked-up shape: its sides (a polygon) and deleting it
+  function placeBar() {
+    if (!sel || edit) { bar.hidden = true; return; }
+    const poly = sel.shape === 'poly';
+    const want = `${sel.shape}:${sel.n || ''}`;
+    if (bar.dataset.for !== want) {
+      bar.dataset.for = want;
+      bar.innerHTML = `${poly ? `<button class="mini" data-sides="-1" aria-label="פחות צלעות" ${sel.n <= 5 ? 'disabled' : ''}>−</button>
+        <span class="shape-name">${POLY[sel.n]}</span>
+        <button class="mini" data-sides="1" aria-label="עוד צלע" ${sel.n >= 8 ? 'disabled' : ''}>+</button>` : `<span class="shape-name">${SHAPES[sel.shape][0]}</span>`}
+        <button class="mini danger" data-shape-del>מחיקה</button>`;
+    }
+    bar.hidden = false;
+    const ys = [...handles(sel).map(x => x.p[1]), turnPoint(sel)[1]], xs = handles(sel).map(x => x.p[0]);
+    const below = Math.max(...ys) * w + 18, mid = (Math.min(...xs) + Math.max(...xs)) / 2 * w;
+    const bw = bar.offsetWidth, bh = bar.offsetHeight;
+    const top = below + bh > h - 4 ? Math.max(4, Math.min(...ys) * w - bh - 18) : below;
+    bar.style.left = Math.max(4, Math.min(w - bw - 4, mid - bw / 2)) + 'px';
+    bar.style.top = Math.max(4, Math.min(h - bh - 4, top)) + 'px';
+  }
+  bar.addEventListener('pointerdown', e => e.stopPropagation());
+  bar.addEventListener('click', e => {
+    const sides = e.target.closest('[data-sides]'), del = e.target.closest('[data-shape-del]');
+    if (sides && sel) { const before = keep(sel); sel.n = Math.max(5, Math.min(8, sel.n + +sides.dataset.sides)); changed(sel, before); redraw(); }
+    if (del && sel) dropShape(sel);
+  });
+  // picking a shape up shows its colour and thickness on the toolbar, so changing them changes the shape
+  const follow = sh => { pen.c = sh.c; const i = WIDTHS.pencil.indexOf(sh.w); if (i >= 0) pen.wi = i; };
+  const pick = sh => { sel = sh; if (sh) { follow(sh); markAll(); } };
+  // one step on the undo list for each change to a shape
+  const changed = (sh, before) => {
+    const after = keep(sh);
+    if (Object.keys(after).every(k => after[k] === before[k])) return;
+    // undone while it is still picked up: the toolbar shows its colour again, so the next tap doesn't repaint it
+    const show = () => { if (sel === sh) { follow(sh); markToolbar(); } redrawers.get(b)?.(); save(); };
+    record({ b, undo: () => { Object.assign(sh, before); show(); }, redo: () => { Object.assign(sh, after); show(); } });
+    save();
+  };
+  const dropShape = sh => {
+    const i = b.strokes.indexOf(sh);
+    if (i < 0) return;
+    b.strokes.splice(i, 1); sel = null;
+    const show = () => { redrawers.get(b)?.(); save(); };
+    record({ b, undo: () => { b.strokes.splice(Math.min(i, b.strokes.length), 0, sh); show(); }, redo: () => { b.strokes = b.strokes.filter(x => x !== sh); show(); } });
+    save(); redraw();
+  };
+  // a touch with the shapes tool: on a handle, inside a shape, or on clear paper to draw a new one
+  function startShape(q, t) {
+    if (sel && near(turnPoint(sel), q)) return (edit = { mode: 'turn', sh: sel, before: keep(sel), side: -turnSide(sel) });
+    const corner = sel && handles(sel).find(x => near(x.p, q));
+    if (corner) return (edit = { mode: 'size', sh: sel, before: keep(sel), c: corner.c, o: toPage(sel, [-corner.c[0], -corner.c[1]]) });
+    const hit = shapeAt(q);
+    if (hit) { pick(hit); return (edit = { mode: 'move', sh: hit, before: keep(hit), off: [q[0] - hit.x, q[1] - hit.y] }); }
+    pick(null);
+    const from = snap(q);
+    const sh = { t, kind: 'shape', shape: pen.shape, ...(pen.shape === 'poly' && { n: 6 }), x: from[0], y: from[1], rx: 0, ry: 0, rot: 0, c: pen.c, w: widthOf('pencil') };
+    live = sh;
+    edit = { mode: 'new', sh, from };
+  }
+  // the turn snaps to whole steps of 15°, the ones a maths book uses, when it comes near one
+  const turnTo = r => { let d = deg(r); const k = Math.round(d / 15) * 15; if (Math.abs(d - k) < 5) d = k; return +((d % 360 + 360) % 360 * Math.PI / 180).toFixed(4); };
+  const straight = sh => !(sh.rot % (Math.PI / 2) > 0.001 && Math.PI / 2 - sh.rot % (Math.PI / 2) > 0.001);
+  function moveShape(q) {
+    const { sh } = edit;
+    if (edit.mode === 'new') boxShape(sh, edit.from, snap(q));
+    else if (edit.mode === 'move') {
+      let x = q[0] - edit.off[0], y = q[1] - edit.off[1];
+      // on squared paper an upright shape's corner settles on a corner of the squares
+      if (straight(sh)) { const [cx, cy] = snap([x - sh.rx, y - sh.ry]); x = cx + sh.rx; y = cy + sh.ry; }
+      else [x, y] = snap([x, y]);
+      sh.x = +x.toFixed(4); sh.y = +y.toFixed(4);
+    } else if (edit.mode === 'turn') sh.rot = turnTo(Math.atan2(q[1] - sh.y, q[0] - sh.x) + edit.side * Math.PI / 2);
+    else if (edit.mode === 'size') {
+      // the opposite corner stays where it is; the shape spans from it to the finger
+      const p = straight(sh) ? snap(q) : q;
+      let [dx, dy] = turn([p[0] - edit.o[0], p[1] - edit.o[1]], -(sh.rot || 0));
+      dx = (Math.sign(dx) || edit.c[0]) * Math.max(Math.abs(dx), SQ); dy = (Math.sign(dy) || edit.c[1]) * Math.max(Math.abs(dy), SQ);
+      if (EVEN.includes(sh.shape)) { const m = Math.max(Math.abs(dx), Math.abs(dy)); dx = Math.sign(dx) * m; dy = Math.sign(dy) * m; }
+      const [cx, cy] = turn([dx / 2, dy / 2], sh.rot || 0);
+      Object.assign(sh, { x: +(edit.o[0] + cx).toFixed(4), y: +(edit.o[1] + cy).toFixed(4), rx: +Math.abs(dx / 2).toFixed(4), ry: +Math.abs(dy / 2).toFixed(4) });
+    }
+  }
+  function endShape() {
+    const { sh, mode, before } = edit;
+    edit = null;
+    if (mode === 'new') {
+      live = null;
+      if (sh.rx * w < 8 && sh.ry * w < 8) return;  // a tap on clear paper only puts the shape down
+      commit(sh); pick(sh);
+    } else changed(sh, before);
+  }
+
   // lengths are counted in squares on squared paper, which is how a maths notebook is measured
   const len = (dx, dy) => {
     const n = Math.hypot(dx, dy) / SQ;
@@ -420,7 +632,13 @@ export function mount(box, b, { save }) {
   };
 
   const hint = box.querySelector('.draw-hint');
-  const mark = () => { wrap.dataset.active = pen.tool; cv.style.cursor = toolCursor(w); if (hint) hint.textContent = HINTS[pen.tool]; if (pen.tool !== 'protractor' && arm) { arm = null; redraw(); } };
+  const mark = () => {
+    wrap.dataset.active = pen.tool; cv.style.cursor = toolCursor(w); if (hint) hint.textContent = HINTS[pen.tool];
+    if (pen.tool !== 'protractor' && arm) { arm = null; redraw(); }
+    // another tool puts the shape down; a colour or a thickness picked while it is up goes to the shape
+    if (sel && pen.tool !== 'shapes') { sel = null; redraw(); }
+    else if (sel && (sel.c !== pen.c || sel.w !== widthOf('pencil'))) { const before = keep(sel); sel.c = pen.c; sel.w = widthOf('pencil'); changed(sel, before); redraw(); }
+  };
   sheets.add(mark);
   // a new stroke, maybe in place of an old one (a page has one set of axes)
   const commit = (st, old) => {
@@ -445,9 +663,16 @@ export function mount(box, b, { save }) {
     if (by && by.id !== e.pointerId) {
       if (who !== 'pen' || by.type === 'pen') return;
       live = null; if (arm?.drawing) arm = null;
+      if (edit) { if (edit.mode !== 'new') Object.assign(edit.sh, edit.before); edit = null; }
     }
     e.preventDefault();
     const p = at(e), t = Date.now();
+    if (tool === 'shapes') {
+      try { wrap.setPointerCapture(e.pointerId); } catch (err) {}
+      by = { id: e.pointerId, type: e.pointerType };
+      startShape(p, t);
+      return redraw();
+    }
     if (tool === 'axes') {
       const old = b.strokes.find(st => st.kind === 'axes');  // one set of axes per page
       if (old) b.strokes = b.strokes.filter(st => st !== old);
@@ -469,6 +694,7 @@ export function mount(box, b, { save }) {
     redraw();
   });
   wrap.addEventListener('pointermove', e => {
+    if (edit && by?.id === e.pointerId) { moveShape(at(e)); return redraw(); }
     if (!live && !(arm && arm.drawing) || by?.id !== e.pointerId) return;
     const p = at(e);
     if (arm && arm.drawing) [arm.ax, arm.ay] = snap(p);
@@ -481,6 +707,7 @@ export function mount(box, b, { save }) {
   const end = e => {
     if (by?.id !== e.pointerId) return;
     by = null;
+    if (edit) { endShape(); return redraw(); }
     if (arm && arm.drawing) {
       arm.drawing = false;
       if (Math.hypot(arm.ax - arm.x, arm.ay - arm.y) < 0.02) arm = null;

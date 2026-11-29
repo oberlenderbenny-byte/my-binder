@@ -1,7 +1,7 @@
 // Offline support: serve the app from cache, refresh it in the background.
 // Bump VERSION when files are added or renamed.
 
-const VERSION = 'lomda-v46';
+const VERSION = 'lomda-v47';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'src/styles/1-base.css', 'src/styles/2-binder.css', 'src/styles/3-pages.css', 'src/styles/4-lesson.css', 'src/styles/5-screens.css', 'src/styles/6-panels.css',
