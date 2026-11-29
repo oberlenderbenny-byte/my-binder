@@ -16,8 +16,11 @@ import * as settings from './modules/settings.js';
 import * as timetable from './modules/timetable.js';
 
 load();
-document.documentElement.lang = 'he';
-document.documentElement.dir = 'rtl';
+// the language of the app's own words; the page's direction follows it. The layout is written
+// with start and end instead of right and left, so a left-to-right language needs only this line
+const UI = 'he';
+document.documentElement.lang = UI;
+document.documentElement.dir = ['he', 'ar'].includes(UI) ? 'rtl' : 'ltr';
 
 // route pattern → [tab, render]
 const ROUTES = [

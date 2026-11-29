@@ -1,0 +1,155 @@
+/* 3 of 6: pages: the notebook page, the scanned page, the paper, the sheet tools.
+   The files load in their numbered order (index.html), which the cascade depends on. */
+
+/* ---------- notebook page: ruled paper ---------- */
+.page { display: flex; flex-direction: column; gap: 16px; }
+.block-card {
+  display: flex; flex-direction: column; gap: 10px; padding: 16px 18px;
+  border-radius: var(--r-lg); background: var(--surface-low); border: 1px solid var(--line);
+}
+.block-card:focus-within { border-color: var(--line-strong); }
+.block-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.block-title {
+  flex: 1; min-width: 140px; border: 0; background: transparent; padding: 4px 0; border-radius: var(--r-sm);
+  font: inherit; font-size: 18px; font-weight: 600; color: var(--accent);
+}
+.block-title:focus { outline: 2px solid var(--accent); outline-offset: 2px; color: var(--fg); }
+.block-label { flex: 1; min-width: 200px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; }
+.block-label .block-title { flex: 0 1 auto; min-width: 0; field-sizing: content; color: var(--secondary); }
+.block-label .draw-hint { font-size: 16px; min-height: 0; }
+/* a page of the notebook: a header strip, then the paper itself edge to edge */
+.block-card.draw { padding: 0; gap: 0; overflow: hidden; background: var(--surface); }
+.block-card.draw .block-head { padding: 10px 16px; background: var(--surface-low); border-bottom: 1px solid var(--line); }
+.block-card.draw .draw-wrap { border: 0; border-radius: 0; }
+.block-card.draw .block-tools { padding: 8px 12px; border-top: 1px solid var(--line); background: var(--surface-low); }
+.block-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.block-tools { display: flex; justify-content: flex-end; gap: 6px; }
+.block-text {
+  width: 100%; min-height: 3.4em; resize: none; overflow: hidden; border: 0; padding: 4px 0; background: transparent;
+  font: inherit; font-size: calc(20px * var(--rs, 1)); line-height: var(--lh, 1.7); color: var(--paper-ink, var(--fg));
+  letter-spacing: var(--ls, 0); word-spacing: var(--ws, 0);
+}
+.block-text:focus { outline: none; }
+.block-text::placeholder { color: var(--muted); }
+.draw-wrap { position: relative; border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--line); background-color: var(--surface); }
+.draw-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; touch-action: none; cursor: crosshair; }
+.draw-wrap[data-active="type"] canvas { pointer-events: none; }
+/* the text sits on the paper's lines: one line of text per ruled line, both sized from the page's width */
+.sheet-text {
+  position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; resize: none; overflow: hidden;
+  border: 0; background: transparent; color: var(--paper-ink, var(--fg));
+  padding: calc(var(--u) * 4.5) calc(var(--u) * 3) 0;
+  font: 400 calc(var(--u) * 2.65 * var(--rs, 1)) / calc(var(--u) * 4.5) var(--body);
+  letter-spacing: var(--ls, 0); word-spacing: var(--ws, 0);
+}
+.sheet-text:focus { outline: none; }
+/* on squared paper the spacing chooses how many squares a line of text takes */
+.draw-wrap.paper-grid .sheet-text { line-height: calc(var(--u) * 2.25 * var(--rows, 2)); }
+.draw-wrap:focus-within { border-color: var(--line-strong); }
+.ink { width: 32px; height: 32px; border-radius: 999px; background: var(--ink); border: 2px solid var(--surface-low); box-shadow: 0 0 0 1px var(--line-strong); cursor: pointer; }
+.ink[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--accent); }
+.mini[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-soft-ink); border-color: var(--accent); }
+.page-add { display: flex; gap: 8px; }
+.mini {
+  min-height: 40px; padding: 0 14px; border-radius: 999px; font: inherit; font-size: 16px;
+  border: 1px solid var(--line-strong); background: var(--surface-high); color: var(--soft); cursor: pointer;
+}
+.mini { display: inline-flex; align-items: center; gap: 6px; }
+.mini svg { width: 18px; height: 18px; }
+.mini:disabled { opacity: .35; cursor: default; }
+.mini:hover { color: var(--fg); border-color: var(--accent); }
+.mini.danger { color: var(--must); }
+.field-box.multi { align-items: flex-start; padding-top: 6px; }
+.field-box textarea {
+  flex: 1; min-width: 0; min-height: 140px; padding: 10px 18px; resize: vertical;
+  font: inherit; line-height: 1.7; color: var(--fg); background: transparent; border: 0; border-radius: 12px;
+}
+.field-box textarea:focus { outline: none; }
+.field-box textarea.speaking { background: var(--mark); color: var(--mark-ink); }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; }
+.toolbar .btn { min-height: 48px; padding: 0 18px; font-size: 18px; }
+.saved { font-size: 15px; color: var(--muted); }
+
+/* ---------- scanned page: the photo, with writing, measurements and voice notes on top ---------- */
+.scan-tools { display: flex; flex-direction: column; gap: 8px; }
+.scan-tools .seg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.scan-hint { font-size: 16px; color: var(--muted); min-height: 1.5em; }
+.scan-stage { position: relative; border-radius: var(--r-md); overflow: hidden; background: #fff; border: 1px solid var(--line); }
+.scan-stage img { display: block; width: 100%; user-select: none; -webkit-user-select: none; pointer-events: none; }
+.scan-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
+.scan-stage[data-mode="view"] canvas { touch-action: auto; cursor: default; }
+.scan-marks { position: absolute; inset: 0; pointer-events: none; }
+.scan-marks > * { position: absolute; pointer-events: auto; }
+.scan-text {
+  width: calc(var(--u) * 36); min-height: calc(var(--u) * 4.5); resize: none; overflow: hidden;
+  padding: calc(var(--u) * 0.5) calc(var(--u) * 0.8); border: 1px dashed rgba(91, 92, 230, .6); border-radius: 6px;
+  background: rgba(255, 255, 255, .88); color: #1E1B4B;
+  font: 600 calc(var(--u) * 2.6 * var(--rs, 1)) / 1.5 var(--body);
+  letter-spacing: var(--ls, 0); word-spacing: var(--ws, 0);
+}
+.scan-text:focus, .scan-measure:focus { outline: 2px solid #5B5CE6; }
+.scan-measure {
+  width: calc(var(--u) * 14); transform: translate(-50%, -130%); text-align: center;
+  padding: 2px 6px; border: 1px solid #D97706; border-radius: 6px; background: rgba(255, 255, 255, .92);
+  color: #B45309; font: 700 calc(var(--u) * 2.2) var(--mono);
+}
+.scan-voice {
+  width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.6); min-width: 34px; min-height: 34px; transform: translate(-50%, -50%);
+  border-radius: 999px; border: 2px solid #fff; background: #5B5CE6; color: #fff; cursor: pointer;
+  font: 700 18px var(--body); box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+}
+.scan-voice.recording { background: #E11D48; animation: pulse 1s ease-in-out infinite; }
+.scan-voice.playing { background: #059669; }
+.scan-voice.empty { opacity: .6; }
+@keyframes pulse { 50% { box-shadow: 0 0 0 8px rgba(225, 29, 72, .25); } }
+.scan-stage[data-mode="erase"] .scan-marks > * { cursor: not-allowed; outline: 2px dashed #E11D48; }
+
+/* listen / record beside whichever text box is being written in */
+.voice-pop {
+  position: fixed; z-index: 50; display: flex; gap: 6px; padding: 4px;
+  border-radius: 999px; background: var(--surface-top); border: 1px solid var(--line-strong);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+}
+.voice-pop button {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 0;
+  background: var(--surface-high); color: var(--fg); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer;
+}
+.voice-pop button:hover { background: var(--accent-soft); color: var(--accent-soft-ink); }
+.voice-pop svg { width: 20px; height: 20px; }
+.voice-pop button.listening { background: var(--must); color: #FFFFFF; animation: pulse 1.4s ease-in-out infinite; }
+
+/* ---------- paper: squared for maths, lined for the rest ---------- */
+:root { --rule: color-mix(in srgb, var(--line-strong) 75%, transparent); --rule-soft: color-mix(in srgb, var(--line) 85%, transparent); }
+.draw-wrap.paper-grid {
+  background-image:
+    linear-gradient(to right, var(--rule-soft) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--rule-soft) 1px, transparent 1px);
+  background-size: calc(var(--u, 7.6px) * 2.25) calc(var(--u, 7.6px) * 2.25);
+}
+.draw-wrap.paper-lines {
+  background-image: repeating-linear-gradient(to bottom, transparent 0 calc(var(--u, 7.6px) * 4.5 - 1px), var(--rule) calc(var(--u, 7.6px) * 4.5 - 1px) calc(var(--u, 7.6px) * 4.5));
+}
+.draw-wrap.paper-plain { background-image: none; }
+.block-text.paper-lines {
+  background-image: repeating-linear-gradient(to bottom, transparent 0 calc(var(--lh, 1.7) * 1em - 1px), var(--rule) calc(var(--lh, 1.7) * 1em - 1px) calc(var(--lh, 1.7) * 1em));
+  background-position: 0 4px;
+}
+.block-text.paper-grid {
+  background-image:
+    linear-gradient(to right, var(--rule-soft) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--rule-soft) 1px, transparent 1px);
+  /* two squares to a line of text, so the spacing makes the squares bigger or smaller with it */
+  background-size: calc(var(--lh, 1.7) * .5em) calc(var(--lh, 1.7) * .5em); background-position: 0 4px;
+}
+.draw-wrap[data-active="eraser"] canvas { cursor: cell; }
+
+/* ---------- sheet tools ---------- */
+.draw-tools { display: flex; flex-direction: column; gap: 8px; }
+.draw-tools .seg { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.draw-hint { font-size: 16px; color: var(--muted); min-height: 1.4em; }
+.width {
+  width: 40px; height: 40px; display: inline-grid; place-items: center; cursor: pointer;
+  border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-high);
+}
+.width i { width: var(--d); height: var(--d); border-radius: 999px; background: var(--fg); }
+.width[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); }

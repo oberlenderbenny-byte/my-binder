@@ -1,0 +1,312 @@
+/* 4 of 6: the open lesson: calculator, toolbar, page tabs, dictionary, reading settings, table of contents.
+   The files load in their numbered order (index.html), which the cascade depends on. */
+
+/* ---------- calculator ---------- */
+.calc {
+  position: fixed; inset-inline-end: 16px; bottom: 16px; z-index: 60; width: 340px; max-width: calc(100vw - 32px);
+  display: flex; flex-direction: column; gap: 10px; padding: 12px;
+  border-radius: var(--r-xl); background: var(--surface-high); border: 1px solid var(--line-strong);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, .5);
+}
+.calc-head { display: flex; align-items: center; gap: 8px; cursor: grab; touch-action: none; padding: 0 4px; }
+.calc-head h2 { flex: 1; font-size: 19px; }
+.calc-deg { font: 500 13px var(--mono); color: var(--secondary, var(--accent)); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); }
+.calc-say, .calc-close {
+  width: 44px; height: 44px; display: grid; place-items: center; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--line); background: var(--surface-top); color: var(--fg); font-size: 24px;
+}
+.calc-say svg { width: 22px; height: 22px; }
+/* the sum small on top, the big number underneath, like a school calculator */
+.calc-screen { display: flex; flex-direction: column; align-items: stretch; gap: 2px; padding: 10px 12px; border-radius: var(--r-md); background: var(--bg); border: 1px solid var(--line); }
+.calc-out { min-height: 22px; font: 500 15px var(--mono); color: var(--muted, var(--soft)); text-align: right; font-variant-numeric: tabular-nums; }  /* physical: numbers line up on the right, as on a calculator */
+.calc-out.err { color: var(--must); font: 600 16px var(--body); }
+.calc-line { display: flex; align-items: center; gap: 8px; }
+.calc-in { flex: 1; min-width: 0; border: 0; background: none; color: var(--fg); font: 700 30px var(--mono); text-align: right; font-variant-numeric: tabular-nums; }  /* physical: numbers line up on the right, as on a calculator */
+.calc-in:focus { outline: none; }
+.calc-back { width: 44px; height: 44px; flex: none; border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: var(--soft); font-size: 20px; cursor: pointer; }
+.calc-keys { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.calc-keys button {
+  min-height: 54px; border-radius: var(--r-md); border: 1px solid var(--line); cursor: pointer;
+  background: var(--surface-top); color: var(--fg); font: 600 21px var(--mono);
+}
+.calc-keys.calc-sci { gap: 4px; }
+.calc-sci button { min-height: 44px; border-radius: var(--r-sm, 6px); background: var(--surface); color: var(--secondary, var(--accent)); font-size: 16px; }
+.calc-keys button.num { background: var(--surface-low, var(--surface)); font-size: 22px; }
+.calc-keys button.op { background: var(--accent-soft); color: var(--accent-soft-ink, #E1DFFF); border-color: transparent; font-size: 24px; }
+.calc-keys button.clr { color: var(--must); font-family: var(--body); font-weight: 700; }
+.calc-keys button.eq { background: var(--cta); color: var(--cta-ink); border: 0; font-size: 24px; }
+.calc-keys button:active, .calc-back:active { transform: scale(.96); }
+.calc-put { min-height: 48px; font-size: 18px; }
+
+/* ---------- lesson head: title, then the actions as pill groups on the same row ---------- */
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.pill-group { display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 999px; background: var(--surface-high); border: 1px solid var(--line); }
+.pill {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 999px;
+  border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 16px; font-weight: 500; cursor: pointer; white-space: nowrap;
+  transition: background var(--t-state);
+}
+.pill svg { width: 20px; height: 20px; color: var(--secondary); }
+.pill:hover:not(:disabled) { background: var(--surface-top); }
+.pill:disabled { color: var(--muted); cursor: default; }
+.pill:disabled svg { color: var(--muted); }
+.pill .soon { font-size: 12px; }
+
+/* ---------- the lesson's toolbar: stays in view while scrolling down the page ---------- */
+.page-tools {
+  position: sticky; top: var(--bar-h, 84px); z-index: 5;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 6px; padding: 6px 10px; margin-bottom: 12px;
+  border-radius: var(--r-md); background: var(--surface-low); border: 1px solid var(--line);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
+}
+#pageBody { container-type: inline-size; }
+body.focus .page-tools { top: 0; }
+body.focus .sheet-head { position: static; }
+.tgroup { display: flex; align-items: center; gap: 4px; }
+.tgroup + .tgroup { padding-inline-start: 8px; border-inline-start: 1px solid var(--line); }
+.tool {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  min-width: 48px; height: 50px; padding: 2px 5px; border-radius: var(--r-md); border: 1px solid transparent;
+  background: transparent; color: var(--soft); font: inherit; font-size: 13px; cursor: pointer;
+}
+.tool svg { width: 22px; height: 22px; }
+.tool:hover:not(:disabled) { background: var(--surface-top); color: var(--fg); }
+.tool { transition: background var(--t-state), color var(--t-state); }
+/* the tool in hand: a solid chip, no outline */
+.tool[aria-pressed="true"], .tool[aria-pressed="true"]:hover:not(:disabled) { background: var(--cta); color: var(--cta-ink); border-color: transparent; box-shadow: 0 2px 8px rgba(91, 92, 230, .35); }
+.tool:disabled { opacity: .35; cursor: default; }
+/* widths and colours sit in their own framed group, as in the design */
+.tgroup.pens { gap: 8px; }
+.tgroup.pens + .tgroup, .tgroup + .tgroup.pens { border-inline-start: 0; padding-inline-start: 0; }
+.tsep { width: 1px; height: 26px; background: var(--line); margin-inline: 4px; }
+.ruler-pick { position: relative; }
+.tool[data-width] .wsample { height: 22px; }
+.tool[data-ruler], .tool[data-width], .tool[data-dict] { flex-direction: row; flex-wrap: wrap; justify-content: center; column-gap: 0; max-width: 112px; }
+.tool[data-ruler] svg:first-child, .tool[data-width] svg:first-child, .tool[data-dict] svg:first-child { flex-basis: 100%; }
+.tool[data-ruler] .caret, .tool[data-width] .caret, .tool[data-dict] .caret { width: 16px; height: 16px; }
+.ruler-menu {
+  position: absolute; top: calc(100% + 6px); inset-inline-start: 0; z-index: 20; width: 300px;
+  display: flex; flex-direction: column; gap: 12px; padding: 12px;
+  border-radius: var(--r-lg); background: var(--surface-high); border: 1px solid var(--line);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, .4);
+}
+.ruler-menu-head { display: flex; align-items: center; justify-content: space-between; padding-inline: 4px; font-size: 16px; font-weight: 600; }
+.ruler-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.ruler-grid button {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 12px;
+  border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+  font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; transition: background var(--t-state), border-color var(--t-state);
+}
+.ruler-grid button svg { width: 56px; height: 36px; }
+.ruler-grid button:hover { background: var(--surface-top); border-color: var(--line-strong); }
+.ruler-grid button[aria-checked="true"] { background: var(--accent-soft); border-color: var(--line-strong); color: var(--accent-soft-ink); }
+.page-tools .width, .page-tools .ink { width: 32px; height: 32px; }
+.page-tools .ink { border: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); transition: box-shadow var(--t-state), transform var(--t-state); }
+/* the colour in use: a thin ring with a gap, like a swatch picker */
+.page-tools .ink[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--fg); transform: scale(.92); }
+.muted-sm { font-size: 13px; font-weight: 500; color: var(--muted); }
+
+/* ---------- pages of a lesson as tabs: the scanned worksheet and the notebook page side by side ---------- */
+.page-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.page-tab { display: inline-flex; align-items: center; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-low); }
+.page-tab:has([aria-selected="true"]) { background: var(--accent-soft); border-color: var(--line-strong); }
+.page-tab .tab-x {
+  min-width: 40px; min-height: 40px; margin-inline-end: 2px; padding: 0 8px; border-radius: 999px; border: 0;
+  background: transparent; color: var(--muted); font: inherit; font-size: 20px; line-height: 1; cursor: pointer; white-space: nowrap;
+}
+.page-tab .tab-x:hover { background: var(--surface-top); color: var(--fg); }
+.page-tabs [role="tab"] {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding-block: 0; padding-inline: 16px 4px; border-radius: 999px;
+  border: 0; background: transparent; color: var(--soft);
+  font: inherit; font-size: 16px; font-weight: 500; cursor: pointer;
+}
+.page-tabs [role="tab"] svg { width: 18px; height: 18px; }
+.page-tabs [role="tab"]:hover { color: var(--fg); }
+.page-tabs [role="tab"][aria-selected="true"] { color: var(--accent-soft-ink); }
+.tab-name { font: inherit; font-size: 16px; color: var(--fg); background: var(--surface); border: 1px solid var(--accent); border-radius: var(--r-sm); padding: 2px 6px; min-width: 0; }
+
+/* ---------- dictionary: floats on the other side from the calculator ---------- */
+.dict { inset-inline: 16px auto; width: 380px; max-height: calc(100vh - 32px); }
+.dict-ico { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--accent-soft); color: var(--accent-soft-ink); }
+.dict-ico svg { width: 22px; height: 22px; }
+.dict-find { display: flex; gap: 8px; }
+.dict-search { flex: 1; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line-strong); color: var(--muted); }
+.dict-search:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.dict-search svg { width: 20px; height: 20px; flex: none; }
+.dict-in { flex: 1; min-width: 0; min-height: 50px; border: 0; background: none; font: 600 20px var(--body); color: var(--fg); outline: none; }
+.dict-find .btn { min-height: 50px; padding: 0 18px; font-size: 18px; }
+.dict-out { flex: 1; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; min-height: 0; }
+.dict-note { font-size: 17px; color: var(--muted); line-height: 1.6; }
+.dict-note.err { color: var(--must); }
+.dict-card { display: flex; flex-direction: column; gap: 14px; padding: 16px; border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line); }
+.dict-top { display: flex; align-items: flex-start; gap: 10px; }
+.dict-top .btn { margin-inline-start: auto; flex: none; }
+.dict-word { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.dict-head { font: 700 32px/1.25 var(--body); color: var(--fg); }
+.dict-sub { font: 600 19px var(--body); color: var(--accent); }
+.dict-sub[dir="ltr"] { font-family: ui-monospace, Menlo, monospace; text-align: match-parent; }
+.dict-label { display: block; font-size: 14px; font-weight: 700; letter-spacing: .02em; color: var(--muted); margin-bottom: 4px; }
+.dict-meanings { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 20px; line-height: 1.6; color: var(--fg); }
+.dict-meanings li { padding-inline-start: 12px; border-inline-start: 3px solid var(--accent); }
+.dict-sec.small .dict-meanings { font-size: 17px; color: var(--soft); }
+.dict-sec.small .dict-meanings li { border-color: var(--line-strong); }
+.dict-meanings li[dir="ltr"] { text-align: left; }  /* physical: English text */
+.dict-example { padding: 10px 12px; border-radius: var(--r-sm, 10px); background: var(--surface-low, var(--bg)); }
+.dict-example p { margin: 0; font-size: 18px; line-height: 1.7; color: var(--soft); font-style: italic; }
+.dict-acts { display: flex; flex-direction: column; gap: 8px; }
+.dict-acts .btn { width: 100%; justify-content: center; min-height: 50px; font-size: 18px; }
+.dict-acts .btn[disabled] { opacity: .75; }
+.dict-acts .btn svg { width: 20px; height: 20px; }
+/* on a wide screen it stands beside the page, the full height under the top bar */
+@media (min-width: 1000px) {
+  .dict { top: 76px; bottom: 16px; max-height: none; }
+}
+.glossary .gl-sub { font-weight: 600; color: var(--accent); margin-inline-start: 6px; }
+.glossary .gl-ex { font-style: italic; }
+.mini.accent { background: var(--accent-soft); color: var(--accent-soft-ink); border-color: var(--line-strong); }
+
+/* ---------- how the page reads: letter size, spacing, paper colour (reading.js) ---------- */
+[data-paper-tint] { --paper-ink: #1E293B; }
+[data-paper-tint] .draw-wrap, [data-paper-tint] .block-text {
+  background-color: var(--paper); --rule: rgba(30, 41, 59, .24); --rule-soft: rgba(30, 41, 59, .13);
+}
+[data-paper-tint] .block-text { padding: 4px 12px; border-radius: var(--r-sm); }
+[data-paper-tint] .block-text::placeholder { color: rgba(30, 41, 59, .5); }
+.read-wrap { position: relative; }
+.read-btn { font: 700 19px var(--display); }
+.read-menu {
+  position: absolute; top: calc(100% + 8px); inset-inline-end: 0; z-index: 30; width: 330px; max-width: calc(100vw - 32px);
+  display: flex; flex-direction: column; gap: 14px; padding: 16px;
+  background: var(--surface-top); border: 1px solid var(--line-strong); border-radius: var(--r-lg);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, .4);
+}
+.read-menu[hidden] { display: none; }
+/* in the pen's toolbar the "Aa" sits first, where typing was, and opens towards the page */
+.look-home { display: contents; }
+.look-slot { display: contents; }
+.page-tools .read-btn { width: auto; min-width: 44px; height: 42px; padding: 0 10px; background: transparent; border-color: transparent; }
+.page-tools .read-btn:hover { background: var(--surface-top); }
+.page-tools .read-menu { inset-inline: 0 auto; }
+.act[aria-pressed="true"] { background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent); }
+.act.listening { background: var(--must); color: #FFFFFF; border-color: var(--must); animation: pulse 1.4s ease-in-out infinite; }
+.act.listening .rec { color: inherit; }
+.read-row { display: flex; flex-direction: column; gap: 8px; }
+.read-label { font-size: 16px; font-weight: 600; color: var(--soft); }
+.read-size { display: flex; align-items: center; gap: 10px; }
+.read-size .mini { min-width: 56px; justify-content: center; font-size: 18px; font-weight: 700; }
+.read-sample { min-width: 64px; text-align: center; font-family: var(--mono); font-size: 17px; }
+.read-seg { display: flex; gap: 6px; }
+.read-seg .mini { flex: 1; justify-content: center; }
+.mini[aria-checked="true"] { background: var(--accent-soft); color: var(--accent-soft-ink); border-color: var(--accent); }
+.read-tints { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.tint {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 10px; cursor: pointer;
+  border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface-high);
+  color: var(--fg); font: inherit; font-size: 16px;
+}
+.tint span { flex: none; width: 22px; height: 22px; border-radius: 999px; background: var(--sw); border: 1px solid var(--line-strong); }
+.tint[aria-checked="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); background: var(--accent-soft); color: var(--accent-soft-ink); }
+
+/* ---------- backup ---------- */
+.restore-card { display: flex; flex-direction: column; gap: 12px; padding: 16px; border-radius: var(--r-lg); background: var(--surface-high); border: 1px solid var(--line-strong); }
+.restore-card[hidden] { display: none; }
+#openBackup { cursor: pointer; }
+
+/* ---------- the lesson header: its actions side by side, no nesting ---------- */
+.act {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; cursor: pointer;
+  border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-high); color: var(--fg);
+  font: inherit; font-size: 16px; font-weight: 600; transition: background-color var(--t-state);
+}
+.act:hover { background: var(--surface-top); }
+.act svg { width: 20px; height: 20px; }
+.act.lead { background: var(--accent-soft); color: var(--accent-soft-ink); border-color: var(--line-strong); }
+.act .rec { display: inline-flex; color: var(--must); }
+.act-sep { width: 1px; height: 24px; background: var(--line-strong); margin-inline: 2px; }
+.add-split { display: inline-flex; }
+.add-split > .act:first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
+.add-split > .split-more { padding: 0 10px; border-start-start-radius: 0; border-end-start-radius: 0; border-inline-start: 0; }
+.split-more[aria-expanded="true"] svg { transform: rotate(180deg); }
+.add-menu { inset-inline-end: 0; min-width: 260px; }
+.add-menu > button, .add-menu > .menu-file { min-height: 60px; gap: 14px; font-size: 18px; }
+/* each kind of page shows as a small sheet of it */
+.page-thumb {
+  flex: none; display: grid; place-items: center; width: 36px; height: 44px; border-radius: 6px;
+  background: var(--surface-low); border: 1px solid var(--line-strong); color: var(--secondary);
+}
+.add-menu .page-thumb svg { width: 22px; height: 22px; }
+.page-thumb.paper-grid { background-image: linear-gradient(var(--line-strong) 1px, transparent 1px), linear-gradient(90deg, var(--line-strong) 1px, transparent 1px); background-size: 7px 7px; }
+.page-thumb.paper-lines { background-image: linear-gradient(transparent 7px, var(--line-strong) 7px, var(--line-strong) 8px); background-size: 100% 8px; }
+.full-btn svg { width: 24px; height: 24px; }
+.full-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent); }
+
+/* where the page is wide enough, each tool shows its name beside its icon, in one calm row */
+@container (min-width: 860px) {
+  .page-tools .tool { flex-direction: row; gap: 4px; height: 42px; min-width: 0; padding: 0 5px; font-size: 15px; }
+  .page-tools .tgroup + .tgroup { padding-inline-start: 6px; }
+  .page-tools .tgroup { gap: 2px; }
+  /* undo, redo and the calculator are known by their pictures: icon only, the name stays for VoiceOver
+     and as a tooltip, so the whole toolbar fits one row on the iPad held sideways, whatever dictionary
+     or ruler is picked */
+  .page-tools .undo, .page-tools .redo, .page-tools .calc-btn { width: 44px; }
+  .page-tools .undo span, .page-tools .redo span, .page-tools .calc-btn span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .page-tools .tgroup.pens { gap: 4px; }
+  .page-tools .tsep { margin-inline: 0; }
+  .page-tools .tool svg { width: 20px; height: 20px; }
+  .page-tools .tool[data-ruler], .page-tools .tool[data-width], .page-tools .tool[data-dict] { flex-wrap: nowrap; max-width: none; column-gap: 4px; }
+  .page-tools .tool[data-ruler] svg:first-child, .page-tools .tool[data-dict] svg:first-child { flex-basis: auto; }
+  .page-tools .tool[data-width] svg:first-child { display: none; }
+  /* one width for every label ("0.5 מ״מ", "גדול מאוד"), so changing the size never moves the other tools */
+  .page-tools .tool[data-width] { font-family: var(--mono); background: var(--surface); width: 114px; justify-content: space-between; }
+  .page-tools .tool[data-width] .wname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .page-tools .ink { width: 24px; height: 24px; }
+  .page-tools .undo { border-inline-start: 1px solid var(--line); border-radius: 0; }
+  .page-tools .redo { border-radius: 0; border-start-start-radius: var(--r-md); border-end-start-radius: var(--r-md); }
+}
+
+/* a little narrower (a smaller window, the iPad with a side app): every tool keeps its picture, and
+   only the one in hand says its name, so the toolbar still fits one row */
+@container (min-width: 860px) and (max-width: 1059px) {
+  .page-tools [data-tool]:not([aria-pressed="true"]) span, .page-tools [data-dict] .dname,
+  .page-tools [data-ruler]:not([aria-pressed="true"]) .rname {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  .page-tools [data-tool]:not([aria-pressed="true"]) { width: 40px; }
+}
+
+/* ---------- the notebook's table of contents ---------- */
+.head-acts { display: flex; flex-wrap: wrap; gap: 10px; }
+.toc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.filters, .toc-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.filters .mini[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-soft-ink); border-color: var(--line-strong); }
+.toc-search {
+  display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; min-width: 240px;
+  border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-low); color: var(--muted);
+}
+.toc-search:focus-within { border-color: var(--accent); }
+.toc-search svg { width: 20px; height: 20px; flex: none; }
+.toc-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 16px; }
+.toc-search input:focus { outline: none; }
+.toc-unit { display: flex; flex-direction: column; gap: 12px; padding: 20px 24px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); }
+.toc-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--line); }
+.toc-head h3 { font-size: 21px; }
+.toc-sub { font-size: 15px; color: var(--muted); }
+.toc-rows { display: flex; flex-direction: column; gap: 8px; }
+.toc-row {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 14px; padding: 12px 14px;
+  border-radius: var(--r-md); background: var(--surface-low); border: 1px solid var(--line); transition: border-color var(--t-state);
+}
+.toc-row:hover { border-color: var(--line-strong); }
+.toc-row.speaking { border-color: var(--accent); }
+.toc-ico { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: var(--r-md); background: var(--surface-high); color: var(--secondary); }
+.toc-ico.pending { background: var(--accent-soft); color: var(--accent-soft-ink); }
+.toc-ico svg { width: 22px; height: 22px; }
+.toc-text { flex: 1; min-width: 180px; display: flex; flex-direction: column; gap: 2px; }
+.toc-title { font-weight: 600; font-size: 18px; }
+.toc-acts { display: flex; align-items: center; gap: 10px; }
+.unit-pick, .unit-name {
+  min-height: 40px; padding: 0 10px; border-radius: var(--r-sm); font: inherit; font-size: 16px; color: var(--fg);
+  background: var(--surface-high); border: 1px solid var(--line-strong);
+}
+.unit-name { font-weight: 600; min-width: 200px; }
+.unit-pick:focus, .unit-name:focus { outline: 2px solid var(--accent); outline-offset: 1px; }

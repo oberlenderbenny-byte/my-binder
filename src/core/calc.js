@@ -181,7 +181,7 @@ function build() {
     const move = ev => {
       panel.style.left = Math.max(0, Math.min(innerWidth - r.width, ev.clientX - dx)) + 'px';
       panel.style.top = Math.max(0, Math.min(innerHeight - 60, ev.clientY - dy)) + 'px';
-      panel.style.bottom = 'auto';
+      panel.style.right = panel.style.bottom = 'auto';
     };
     head.addEventListener('pointermove', move);
     head.addEventListener('pointerup', () => head.removeEventListener('pointermove', move), { once: true });
