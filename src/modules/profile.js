@@ -65,7 +65,7 @@ export function render(main, { go, pattern }) {
       </div>
     </article>
     <p class="privacy">הפרטים נשמרים רק במכשיר הזה, ולא נשלחים לשום מקום.</p>
-    <p class="saved-banner" id="savedMsg" aria-live="polite" ${savedNow ? '' : 'hidden'}>${ICON.checkCircle}<span>הפרופיל והצבע נשמרו.</span></p>
+    <p class="saved-banner" id="savedMsg" aria-live="polite" ${savedNow ? '' : 'hidden'}>${ICON.checkCircle}<span>השם, התמונה והצבע נשמרו.</span></p>
     <div class="set-foot">
       ${first ? '<span class="set-foot-alt"><a class="btn ghost" href="#/start">אחר כך, ישר לקלסר</a><button class="btn ghost" data-go="backup">יש לי גיבוי מאייפד אחר</button></span>' : '<span></span>'}
       <button class="btn primary" id="saveProfile">${ICON.checkCircle}<span>${first ? 'המשך' : 'שמירת השינויים'}</span></button>
@@ -88,7 +88,7 @@ export function render(main, { go, pattern }) {
     </article>`}
     ${!first && answered.length ? `
     <article class="set-card">
-      <h3>התשובות שלי לשאלון</h3>
+      <h3>מה עניתי בהתחלה</h3>
       <dl class="prefs">${answered.map(q => `<div><dt>${esc(q.text)}</dt><dd>${esc(answerOf(q))}</dd></div>`).join('')}</dl>
       <div class="nav"><button class="btn ghost" data-go="setup">לשנות תשובות</button></div>
     </article>` : ''}`;

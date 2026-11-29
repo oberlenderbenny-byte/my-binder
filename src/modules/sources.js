@@ -53,21 +53,21 @@ function places(s, q, lang) {
   ];
   if (lang === 'en' || MATHLIKE.test(s.name)) out.push(lang === 'en'
     ? { id: 'khan', src: 'Khan Academy', ico: ICON.books, title: 'Lessons and practice', text: 'Free lessons with practice questions and instant feedback.', meta: 'תרגול', act: 'פתיחה', url: `https://www.khanacademy.org/search?page_search_query=${enc(q)}` }
-    : { id: 'geogebra', src: 'GeoGebra', ico: ICON.quiz, title: 'תרגול אינטראקטיבי', text: 'שרטוטים שאפשר להזיז ולשחק בהם, כדי לראות איך הנושא עובד.', meta: 'תרגול', act: 'פתיחה', url: `https://www.geogebra.org/search/${enc(q)}` });
+    : { id: 'geogebra', src: 'GeoGebra', ico: ICON.quiz, title: 'משחקי תרגול', text: 'שרטוטים שאפשר להזיז ולשחק בהם, כדי לראות איך הנושא עובד.', meta: 'תרגול', act: 'פתיחה', url: `https://www.geogebra.org/search/${enc(q)}` });
   out.push(lang === 'en'
     ? { id: 'wikibooks', src: 'Wikibooks', ico: ICON.notebook, title: 'Open textbooks', text: 'Free textbooks written by teachers and students.', meta: 'ספר פתוח', act: 'פתיחה', url: `https://en.wikibooks.org/w/index.php?search=${enc(q)}` }
     : { id: 'wikibooks', src: 'ויקיספר', ico: ICON.notebook, title: 'ספרי לימוד פתוחים', text: 'ספרי לימוד חופשיים בעברית, פרק אחרי פרק.', meta: 'ספר פתוח', act: 'פתיחה', url: `https://he.wikibooks.org/w/index.php?search=${enc(q)}` });
   return out;
 }
 
-export const headButtons = () => `<button class="btn primary" id="boost">${ICON.sparkle}<span>תגבור ממקורות פתוחים</span></button>`;
+export const headButtons = () => `<button class="btn primary" id="boost">${ICON.sparkle}<span>עוד הסברים על הנושא</span></button>`;
 
 export async function tab(body, desk, go, s, { lessons, lang }) {
   const topics = topicsOf(s, lessons), look = reading.readOf(s);
   let topic = asked || topics[0] || s.name;
   asked = '';
   let found = [], status = 'loading', shown = null;
-  setTips(['בוחרים נושא, או כותבים מילה בחיפוש, ומקבלים הסבר קצר וקישורים למקורות פתוחים.', 'מה שאהבת שומרים במחברת, ואפשר לחזור אליו בכל זמן.']);
+  setTips(['בוחרים נושא, או כותבים מילה בחיפוש, ומקבלים הסבר קצר וקישורים להסברים נוספים.', 'מה שאהבת שומרים במחברת, ואפשר לחזור אליו בכל זמן.']);
 
   const saved = () => s.sources || [];
   const isSaved = url => saved().some(x => x.url === url);
@@ -98,7 +98,7 @@ export async function tab(body, desk, go, s, { lessons, lang }) {
           </div>
         </div>
         <p class="src-text" dir="auto">${esc(f.text)}</p>
-        <div><a class="link" href="${esc(f.url)}" target="_blank" rel="noopener">לערך המלא</a></div>
+        <div><a class="link" href="${esc(f.url)}" target="_blank" rel="noopener">לקריאה המלאה</a></div>
       </article>
       ${found.length > 1 ? `
         <div class="src-more">
@@ -140,7 +140,7 @@ export async function tab(body, desk, go, s, { lessons, lang }) {
           ${topics.map(t => `<button class="mini" data-topic="${esc(t)}" aria-pressed="${t === topic}">${esc(t)}</button>`).join('')}
         </div>
         <form class="toc-tools" id="srcFind">
-          <label class="toc-search">${ICON.search}<input type="search" id="srcQ" value="${esc(topic)}" placeholder="חיפוש נושא או מושג…" aria-label="חיפוש במקורות פתוחים" dir="auto"></label>
+          <label class="toc-search">${ICON.search}<input type="search" id="srcQ" value="${esc(topic)}" placeholder="חיפוש נושא או מושג…" aria-label="חיפוש הסברים" dir="auto"></label>
           <button class="mini" type="submit">חיפוש</button>
         </form>
       </div>

@@ -18,6 +18,10 @@
   --accent-soft: #312E6B;   /* primary-container */
   --accent-soft-ink: #E1DFFF;
   --secondary: #C1C1FF;
+  --oi-line: #A5ACFF;       /* the icons: the logo's light indigo line, */
+  --oi-acc: #5B5CE6;        /* its deep indigo for what the icon does, */
+  --oi-wash: rgba(91, 92, 230, 0.28);  /* a soft wash inside, */
+  --oi-hole: #0A0E29;       /* and the dark of the logo's square (a pupil's glint, a slider's knob) */
   --cta: #5B5CE6;
   --cta-hi: #6D6EF0;
   --cta-ink: #FFFFFF;
@@ -184,6 +188,29 @@ ol.howto li { display: flex; flex-direction: column; gap: 6px; }
 .btn svg { width: 22px; height: 22px; flex: none; }
 .btn.primary:hover:not(:disabled) { opacity: .92; }
 .btn:active:not(:disabled) { transform: scale(.98); }
+
+/* Owlik's icons (ui.js OI). Small, in a button, the lines are a little thicker than in the drawing so
+   they hold up at 22px; in their square (.oi-badge) they are as drawn. Where a colour means something
+   (green for done, white on a full button, red for recording) the icon takes the text's colour instead. */
+.oi { --k: 1.25; flex: none; }
+.oi .o-stroke, .oi .o-accent, .oi .o-wash, .oi .o-knob { stroke-linecap: round; stroke-linejoin: round; }
+.oi .o-stroke { fill: none; stroke: var(--oi-line); stroke-width: calc(2.3px * var(--k)); }
+.oi .o-accent { fill: none; stroke: var(--oi-acc); stroke-width: calc(2.5px * var(--k)); }
+.oi .o-wash { fill: var(--oi-wash); stroke: var(--oi-line); stroke-width: calc(2.2px * var(--k)); }
+.oi .o-fill { fill: var(--oi-line); }
+.oi .o-glow { fill: var(--secondary); }
+.oi .o-hole { fill: var(--oi-hole); }
+.oi .o-knob { fill: var(--oi-hole); stroke: var(--oi-line); stroke-width: calc(2.3px * var(--k)); }
+.oi .o-knob.on { fill: var(--oi-acc); }
+.oi-badge { width: 60px; height: 60px; flex: none; display: inline-grid; place-items: center; border-radius: var(--r-lg);
+  background: linear-gradient(145deg, #13183F, var(--oi-hole)); border: 1px solid rgba(147, 153, 255, .22); }
+.oi-badge .oi { --k: 1; width: 38px; height: 38px; }
+.oi-badge.sm { width: 44px; height: 44px; border-radius: var(--r-md); }
+.oi-badge.sm .oi { width: 28px; height: 28px; }
+/* one colour: the text's own */
+.btn.primary .oi, .btn.approved .oi, .act.listening .oi, .act[aria-pressed="true"] .oi, .full-btn[aria-pressed="true"] .oi, .tool[aria-pressed="true"] .oi, .act .rec .oi, .badge .oi, .ok-ico .oi, .set-big-ico.ok .oi, .saved-banner .oi {
+  --oi-line: currentColor; --oi-acc: currentColor; --oi-wash: color-mix(in srgb, currentColor 22%, transparent); }
+.btn.primary .oi .o-accent { stroke: color-mix(in srgb, currentColor 72%, var(--cta)); }
 
 /* results */
 .summary { display: flex; flex-direction: column; gap: 10px; }

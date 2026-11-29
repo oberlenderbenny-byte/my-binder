@@ -62,7 +62,7 @@ export async function view(desk, go, s, sheetId, qId, { subjIco }) {
     ${!hints.length ? '<p class="dict-note">לא מצאתי במחברת משהו שקשור לשאלה הזו. אפשר לחפש במקורות הפתוחים.</p>' : ''}
     <div class="hint-acts">
       ${shown < hints.length ? `<button class="btn soft small" id="moreHint">${ICON.sparkle}<span>הצגת רמז נוסף</span></button>` : ''}
-      <button class="btn soft small" id="toSources">${ICON.books}<span>הסבר ממקורות פתוחים</span></button>
+      <button class="btn soft small" id="toSources">${ICON.books}<span>הסבר נוסף</span></button>
       <button class="btn ghost small" disabled>הצגת הפתרון המלא ${soon}</button>
     </div>`;
 
@@ -72,7 +72,7 @@ export async function view(desk, go, s, sheetId, qId, { subjIco }) {
         <p class="sub"><button class="link" id="back">${exam ? 'חזרה למבחן' : 'חזרה לתרגיל'}</button> · <span class="badge info">${esc(s.name)} · ${esc(topic)}</span> · שאלה ${i + 1} מתוך ${sh.questions.length}</p>
         <h1>בדיקת תשובה ורמז</h1>
       </div></div>
-      <div class="head-acts"><button class="btn lead" id="readAll">${ICON.speaker}<span>הקראת המשוב</span></button></div>
+      <div class="head-acts"><button class="btn lead" id="readAll">${ICON.speaker}<span>הקראת הבדיקה</span></button></div>
     </header>
     <div class="split">
       <section class="split-a" aria-label="השאלה והתשובה שלך">
@@ -89,7 +89,7 @@ export async function view(desk, go, s, sheetId, qId, { subjIco }) {
           <label class="answer-label" for="fix">נסי לתקן את התשובה</label>
           <textarea id="fix" class="answer-text" rows="3" dir="auto">${esc(q.a)}</textarea>
           <div class="answer-tools">
-            <button class="act" data-rec="fix"><span class="rec">${ICON.mic}</span><span>הכתבה בקול</span></button>
+            <button class="act" data-rec="fix"><span class="rec">${ICON.mic}</span><span>כתיבה בקול</span></button>
             <span class="grow"></span>
             <button class="act" data-hear="fix">${ICON.speaker}<span>השמעת התשובה</span></button>
           </div>
@@ -100,7 +100,7 @@ export async function view(desk, go, s, sheetId, qId, { subjIco }) {
           </div>
         </article>
       </section>
-      <section class="split-b" aria-label="משוב ורמזים">
+      <section class="split-b" aria-label="בדיקה ורמזים">
         <article class="panel-card feedback">
           <div class="fb-head">
             <span class="fb-ico">${ICON.sparkle}</span>

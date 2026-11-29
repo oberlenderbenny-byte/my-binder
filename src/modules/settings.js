@@ -3,7 +3,7 @@
 // languages, reading level and how she likes to write. Choices wait for "שמירת הגדרות".
 
 import { state, save } from '../core/state.js';
-import { ICON, esc } from '../core/ui.js';
+import { ICON, esc, badge } from '../core/ui.js';
 import { sayAll, stopSpeaking } from '../core/speech.js';
 import * as reading from '../core/reading.js';
 
@@ -11,7 +11,7 @@ export const PAGES = [
   ['settings', ICON.speaker, 'שפות, קריאה וכתיבה'],
   ['profile', ICON.person, 'השם, התמונה והצבע שלי'],
   ['timetable', ICON.calendar, 'מערכת שעות'],
-  ['parent', ICON.books, 'סיכום להורים'],
+  ['parent', ICON.notes, 'סיכום להורים'],
   ['backup', ICON.down, 'גיבוי והעברה לאייפד אחר'],
 ];
 
@@ -46,7 +46,7 @@ export function frame(active, body) {
       <aside class="set-side" aria-label="תפריט הגדרות">
         <h1>הגדרות האייפד</h1>
         <nav class="set-nav" aria-label="קטגוריות הגדרות">${PAGES.map(([path, ico, name]) => `
-          <button class="set-link" data-go="${path}" ${path === active ? 'aria-current="page"' : ''}>${ico}<span>${name}</span>${due[path] ? `<span class="set-due">${due[path]}</span>` : ''}</button>`).join('')}
+          <button class="set-link" data-go="${path}" ${path === active ? 'aria-current="page"' : ''}>${badge(ico, 'sm')}<span>${name}</span>${due[path] ? `<span class="set-due">${due[path]}</span>` : ''}</button>`).join('')}
         </nav>
       </aside>
       <section class="set-page" aria-label="${esc(PAGES.find(p => p[0] === active)[2])}">${body}</section>
@@ -91,10 +91,10 @@ export function render(main, { go }) {
 
     <article class="set-card">
       <h3>שפות הלימוד</h3>
-      <p class="set-sub">אילו שפות פעילות במחברות ובמילון המונגש.</p>
+      <p class="set-sub">אילו שפות פעילות במחברות ובמילון.</p>
       <div class="set-opts two">
-        ${check('he', true, 'עברית (שפה ראשית)', 'הקראה, הכתבה ומילון מונגש. תמיד פעילה.', { lock: true, mark: '<span class="lang-mark">עב</span>' })}
-        ${check('en', d.en, 'אנגלית (English)', 'תרגום מילים לאנגלית במילון המונגש', { mark: '<span class="lang-mark" dir="ltr">EN</span>' })}
+        ${check('he', true, 'עברית (שפה ראשית)', 'הקראה, כתיבה בקול ומילון. תמיד פעילה.', { lock: true, mark: '<span class="lang-mark">עב</span>' })}
+        ${check('en', d.en, 'אנגלית (English)', 'תרגום מילים לאנגלית במילון', { mark: '<span class="lang-mark" dir="ltr">EN</span>' })}
       </div>
     </article>
 
@@ -106,8 +106,8 @@ export function render(main, { go }) {
       <div class="set-sliders">
         <label class="set-slider"><span class="set-slider-head"><b>גודל הכתב בדפים</b><span class="set-val" id="sizeVal"></span></span>
           <input type="range" id="size" min="0" max="${reading.SIZES.length - 1}" step="1" value="${sizeAt()}" aria-label="גודל הכתב"></label>
-        <label class="set-slider"><span class="set-slider-head"><b>מרווח בין שורות</b><span class="set-val" id="spaceVal"></span></span>
-          <input type="range" id="space" min="0" max="2" step="1" value="${Math.max(0, SPACE_KEYS.indexOf(d.space))}" aria-label="מרווח בין שורות"></label>
+        <label class="set-slider"><span class="set-slider-head"><b>רווח בין השורות</b><span class="set-val" id="spaceVal"></span></span>
+          <input type="range" id="space" min="0" max="2" step="1" value="${Math.max(0, SPACE_KEYS.indexOf(d.space))}" aria-label="רווח בין השורות"></label>
       </div>
       <div class="set-preview" id="preview"><p class="src-text">כך ייראה דף חדש במחברת. מחברת שכבר בחרת לה גודל משלה בכפתור Aa שומרת על שלה.</p></div>
     </article>
@@ -117,14 +117,14 @@ export function render(main, { go }) {
       <p class="set-sub">איך הכי נוח לך להכניס חומר למחברת?</p>
       <div class="set-opts three">
         ${check('pen', d.pen, 'עט אייפד', 'דף לכתיבה בעט בכל שיעור', { mark: ICON.pen })}
-        ${check('voice', d.voice, 'הקלטה והכתבה', 'כפתורי הכתבה בקול בדפים', { mark: ICON.mic })}
+        ${check('voice', d.voice, 'הקלטה וכתיבה בקול', 'כפתורים לכתיבה בקול בדפים', { mark: ICON.mic })}
         ${check('type', true, 'הקלדה', 'תמיד זמינה', { lock: true, mark: ICON.edit })}
       </div>
     </article>
 
     <p class="saved-banner" id="savedMsg" aria-live="polite" ${savedNow ? '' : 'hidden'}>${ICON.checkCircle}<span>ההגדרות נשמרו.</span></p>
     <div class="set-foot">
-      <button class="btn soft" data-go="setup">${ICON.undo}<span>חזרה לשאלון ההתאמה</span></button>
+      <button class="btn soft" data-go="setup">${ICON.undo}<span>חזרה לשאלות מההתחלה</span></button>
       <button class="btn primary" id="saveSet">${ICON.checkCircle}<span>שמירת הגדרות</span></button>
     </div>`);
   savedNow = false;

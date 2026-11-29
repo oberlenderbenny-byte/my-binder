@@ -218,3 +218,12 @@ body.focus .sheet-head { position: sticky; top: 0; z-index: 2; background: var(-
   .shelf-closed .shelf-head { flex-direction: row; }
   .shelf-closed .shelf-list { flex: 1; min-width: 0; }
 }
+
+/* the notebook's parts and a lesson's state, each with its icon before the word */
+.subtab { display: inline-flex; align-items: center; gap: 8px; }
+.subtab .oi { width: 20px; height: 20px; }
+.badge .oi { width: 18px; height: 18px; }
+.st { display: inline-flex; align-items: center; gap: 4px; }
+.st .oi { width: 16px; height: 16px; }
+.st.ok .oi, .st.warn .oi { --oi-line: currentColor; --oi-acc: currentColor; --oi-wash: color-mix(in srgb, currentColor 22%, transparent); }
+.syl-line-sum .oi { width: 26px; height: 26px; }

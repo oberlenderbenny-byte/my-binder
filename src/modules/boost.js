@@ -41,7 +41,7 @@ export async function view(desk, go, s, topic, { subjIco, lang }) {
           <p class="src-text" dir="auto">${esc(t)}</p>
           <button class="icon-btn" data-say-step="${n}" aria-label="הקראת צעד ${n + 1}">${ICON.speaker}</button>
         </li>`).join('')}</ol>
-      <p class="muted-sm">מתוך הערך "${esc(found.title)}" ב${src}. <a class="link" href="${esc(found.url)}" target="_blank" rel="noopener">לערך המלא</a></p>`;
+      <p class="muted-sm">מתוך "${esc(found.title)}" ב${src}. <a class="link" href="${esc(found.url)}" target="_blank" rel="noopener">לקריאה המלאה</a></p>`;
   };
 
   const practiceHTML = () => {
@@ -49,8 +49,8 @@ export async function view(desk, go, s, topic, { subjIco, lang }) {
       <p class="dict-note">התרגול המהיר נבנה מהמילים ששמרת במילון המחברת. כששומרים לפחות 3 מילים (בכפתור "שמירה במילון המחברת" שבמילון), יופיעו כאן שאלות.</p>
       <p class="muted-sm">תרגילים חדשים על הנושא עצמו ${soon}</p>`;
     if (at >= round.length) return `
-      <div class="ex-empty">${ICON.checkCircle}<p>ענית נכון על ${right} מתוך ${round.length}.${right === round.length ? ' מעולה!' : ' אפשר לנסות סבב נוסף.'}</p></div>
-      <div class="nav"><button class="btn primary" id="again">${ICON.undo}<span>סבב נוסף</span></button></div>`;
+      <div class="ex-empty">${ICON.checkCircle}<p>ענית נכון על ${right} מתוך ${round.length}.${right === round.length ? ' מעולה!' : ' אפשר לנסות עוד סיבוב.'}</p></div>
+      <div class="nav"><button class="btn primary" id="again">${ICON.undo}<span>עוד סיבוב</span></button></div>`;
     const w = round[at], chosen = picked !== null && options[picked];
     return `
       <div class="pq">
@@ -63,7 +63,7 @@ export async function view(desk, go, s, topic, { subjIco, lang }) {
         ? `מעולה! ${esc(w.word)}${w.sub ? ` (${esc(w.sub)})` : ''}: ${esc(w.text)}`
         : `קרוב! נסי שוב.${w.example ? ` רמז מהשיעור: "${esc(w.example)}"` : w.sub ? ` רמז: באנגלית ${esc(w.sub)}.` : ''}`}</p>` : ''}
       <div class="nav">
-        <button class="btn primary" id="nextQ" ${chosen && chosen.ok ? '' : 'disabled'}>${at < round.length - 1 ? 'לשאלה הבאה' : 'סיום הסבב'} ${ICON.arrowLeft}</button>
+        <button class="btn primary" id="nextQ" ${chosen && chosen.ok ? '' : 'disabled'}>${at < round.length - 1 ? 'לשאלה הבאה' : 'סוף הסיבוב'} ${ICON.arrowLeft}</button>
         <button class="btn soft" id="similar">${ICON.undo}<span>עוד תרגיל דומה</span></button>
       </div>`;
   };
@@ -74,7 +74,7 @@ export async function view(desk, go, s, topic, { subjIco, lang }) {
       <header class="desk-head">
         <div class="who">${subjIco(s, 'lg')}<div>
           <p class="sub"><button class="link" id="back">חזרה</button> · <span class="badge info">${esc(topic)}</span> · ${src}</p>
-          <h1>תגבור ממקורות פתוחים – ${esc(s.name)}</h1>
+          <h1>עוד הסברים על הנושא – ${esc(s.name)}</h1>
         </div></div>
         <div class="head-acts">
           <button class="btn lead" id="readAll" ${found ? '' : 'disabled'}>${ICON.speaker}<span>הקראת ההסבר</span></button>
@@ -85,7 +85,7 @@ export async function view(desk, go, s, topic, { subjIco, lang }) {
         <section class="split-a panel-card" aria-label="הסבר קצר לנושא" id="explain">
           <div class="row-head"><h2>הסבר קצר, צעד אחרי צעד</h2><span class="muted-sm">הסבר פשוט יותר ${soon}</span></div>
           ${explainHTML()}
-          <button class="btn soft" id="more">${ICON.books}<span>עוד מקורות על הנושא</span></button>
+          <button class="btn soft" id="more">${ICON.books}<span>עוד הסברים על הנושא</span></button>
         </section>
         <section class="split-b panel-card strong" aria-label="תרגול מהיר לחיזוק">
           <div class="row-head"><h2>תרגול מהיר לחיזוק</h2>${words.length >= 3 && at < round.length ? `<span class="badge info">${at + 1} / ${round.length}</span>` : ''}</div>

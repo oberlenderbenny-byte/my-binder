@@ -33,7 +33,7 @@ export async function view(desk, go, s, { subjIco }) {
 
   const preview = () => {
     if (!exam) return `
-      <div class="ex-empty">${ICON.quiz}<p>בוחרים חומר ואורך, ולוחצים על "יצירת מבחן לדוגמה עכשיו". המבחן יופיע כאן.</p></div>`;
+      <div class="ex-empty">${ICON.quiz}<p>בוחרים חומר ואורך, ולוחצים על "יצירת מבחן לתרגול עכשיו". המבחן יופיע כאן.</p></div>`;
     if (!exam.length) return '<p class="dict-note">אין שאלות בחומר שבחרת. אפשר לסמן עוד דפים, או לצלם דף תרגול חדש.</p>';
     return `
       <p class="muted">${exam.length < length ? `בחומר שבחרת יש רק ${count(exam.length, 'שאלה', 'שאלות')}, אז המבחן קצר יותר. ` : ''}השאלות מעורבבות מכמה דפים. בכל שאלה אפשר להקליד, לכתוב בעט או להכתיב.</p>
@@ -56,12 +56,12 @@ export async function view(desk, go, s, { subjIco }) {
       <header class="desk-head">
         <div class="who">${subjIco(s, 'lg')}<div>
           <p class="sub"><button class="link" id="back">חזרה להכנה למבחן</button> · <span class="badge info">${esc(s.name)}</span> · ${sheets.length ? `${count(sheets.length, 'דף', 'דפים')} עם שאלות` : 'עוד אין דפים עם שאלות'}</p>
-          <h1>הפקת מבחן לדוגמה</h1>
+          <h1>מבחן לתרגול</h1>
         </div></div>
         <div class="head-acts"><button class="btn lead" id="readPage">${ICON.speaker}<span>הקראת העמוד</span></button></div>
       </header>
       <div class="split even">
-        <section class="split-a panel-card" aria-label="הגדרת המבחן">
+        <section class="split-a panel-card" aria-label="בונים את המבחן">
           <div class="ex-step">
             <h2>1. איזה חומר לכלול במבחן?</h2>
             ${sheets.map(x => `
@@ -72,7 +72,7 @@ export async function view(desk, go, s, { subjIco }) {
               </label>`).join('') || '<p class="dict-note">עוד אין דפים עם שאלות. מצלמים דף תרגול מהמורה, או פותחים תרגיל בית, והשאלות שלהם ייכנסו למבחן.</p>'}
             <label class="ex-pick off">
               <input type="checkbox" disabled>
-              <span class="ex-pick-name">${ICON.sparkle}<span>שאלות חדשות מתוך השיעורים שאושרו</span></span>
+              <span class="ex-pick-name">${ICON.sparkle}<span>שאלות חדשות מתוך השיעורים הגמורים</span></span>
               <span class="num">${approved ? count(approved, 'שיעור', 'שיעורים').replace('שיעור אחת', 'שיעור אחד') : 'אין עדיין'}</span>${ai.ready() ? '' : soon}
             </label>
           </div>
@@ -83,15 +83,15 @@ export async function view(desk, go, s, { subjIco }) {
             </div>
           </div>
           <div class="ex-step">
-            <h2>3. התאמות בזמן המבחן</h2>
+            <h2>3. עזרה בזמן המבחן</h2>
             <p class="ex-fixed">${ICON.checkCircle}<span>בלי שעון ובלי לחץ זמן: עונים בקצב שלך</span></p>
             <label class="ex-pick"><input type="checkbox" id="helps" ${helps ? 'checked' : ''}><span class="ex-pick-name"><span>אפשרות לבקש רמז ובדיקת תשובה בכל שאלה</span></span></label>
           </div>
-          <button class="btn primary ex-go" id="make" ${picked.size ? '' : 'disabled'}>${ICON.sparkle}<span>יצירת מבחן לדוגמה עכשיו</span></button>
+          <button class="btn primary ex-go" id="make" ${picked.size ? '' : 'disabled'}>${ICON.sparkle}<span>יצירת מבחן לתרגול עכשיו</span></button>
         </section>
-        <section class="split-b panel-card strong" aria-label="תצוגה מקדימה של המבחן">
+        <section class="split-b panel-card strong" aria-label="ככה המבחן ייראה">
           <div class="row-head">
-            <div><span class="dict-label">${exam && exam.length ? 'מוכן לתרגול' : 'תצוגה מקדימה'}</span><h2>מבחן לדוגמה · ${esc(s.name)}</h2></div>
+            <div><span class="dict-label">${exam && exam.length ? 'מוכן לתרגול' : 'ככה זה ייראה'}</span><h2>מבחן לדוגמה · ${esc(s.name)}</h2></div>
             ${exam && exam.length ? `<span class="badge info">${exam.length} שאלות</span>` : ''}
           </div>
           ${preview()}
@@ -125,7 +125,7 @@ export async function view(desk, go, s, { subjIco }) {
     desk.querySelectorAll('[data-say-ex]').forEach(b => b.onclick = () => speakQueue([{ text: `שאלה ${+b.dataset.sayEx + 1}. ${exam[+b.dataset.sayEx].q}`, el: b.closest('.ex-row') }]));
     $('#readPage').onclick = () => speakQueue(exam && exam.length
       ? [{ text: `מבחן לדוגמה ב${s.name}, ${exam.length} שאלות.`, el: null }, ...exam.map((x, n) => ({ text: `שאלה ${n + 1}. ${x.q}`, el: desk.querySelectorAll('.ex-row')[n] }))]
-      : [{ text: 'הפקת מבחן לדוגמה. בוחרים מאילו דפים לקחת שאלות, כמה שאלות, ולוחצים על יצירת מבחן לדוגמה.', el: null }]);
+      : [{ text: 'מבחן לתרגול. בוחרים מאילו דפים לקחת שאלות, כמה שאלות, ולוחצים על יצירת מבחן לדוגמה.', el: null }]);
   };
   draw();
 }

@@ -152,11 +152,11 @@ document.addEventListener('focusin', e => {
 function build() {
   panel = document.createElement('section');
   panel.className = 'calc dict';
-  panel.setAttribute('aria-label', 'מילון מונגש');
+  panel.setAttribute('aria-label', 'מילון');
   panel.innerHTML = `
     <header class="calc-head">
       <span class="dict-ico">${ICON.dict}</span>
-      <h2>מילון מונגש <span class="muted-sm dict-mode"></span></h2>
+      <h2>מילון <span class="muted-sm dict-mode"></span></h2>
       <button class="calc-close" aria-label="סגירת המילון">×</button>
     </header>
     <form class="dict-find">

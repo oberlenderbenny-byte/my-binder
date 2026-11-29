@@ -214,7 +214,7 @@ body.focus .sheet-head { position: static; }
 
 /* ---------- the lesson header: its actions side by side, no nesting ---------- */
 .act {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; cursor: pointer;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 11px; cursor: pointer;
   border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface-high); color: var(--fg);
   font: inherit; font-size: 16px; font-weight: 600; transition: background-color var(--t-state);
 }

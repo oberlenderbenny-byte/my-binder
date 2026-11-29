@@ -3,7 +3,7 @@
 
 import * as db from '../../core/db.js';
 import { AVATAR_INK } from '../../core/state.js';
-import { esc, oneAtATime } from '../../core/ui.js';
+import { ICON, esc, oneAtATime } from '../../core/ui.js';
 
 // maths-like subjects write on squared paper; the rest on lined paper
 const SQUARED = /מתמטיק|חשבון|גאומטר|גיאומטר|הנדס|פיזיק|כימי|סטטיסטיק/;
@@ -21,7 +21,7 @@ export const subjIco = (s, cls = '') => `<span class="subj-ico ${cls}" style="ba
 // newest first, unless she has moved them around
 export const order = l => l.order ?? -l.createdAt;
 export const byOrder = (a, b) => order(a) - order(b);
-export const statusBadge = l => l.status === 'approved' ? '<span class="badge ok">מאושר</span>' : '<span class="badge warn">ממתין לאישור</span>';
+export const statusBadge = l => l.status === 'approved' ? `<span class="badge ok">${ICON.checkCircle}<span>גמור</span></span>` : `<span class="badge warn">${ICON.working}<span>בעבודה</span></span>`;
 
 // what is being edited stays on while the page redraws after a change
 export const editing = { shelf: false, lessons: false, open: null };

@@ -72,7 +72,7 @@ export const toolsHTML = () => `
     <div class="seg">
       <button class="mini accent" data-ocr>זיהוי הטקסט בדף</button>
       <button class="mini" data-rotate>סיבוב</button>
-      <button class="mini" data-enhance>שיפור סריקה</button>
+      <button class="mini" data-enhance>שיפור התמונה</button>
       <button class="mini" data-export>שמירה כתמונה</button>
     </div>
   </div>`;
@@ -80,7 +80,7 @@ export const toolsHTML = () => `
 export const stageHTML = () => `
   <p class="scan-hint" aria-live="polite"></p>
   <div class="scan-stage" data-mode="view">
-    <img alt="הדף הסרוק">
+    <img alt="הדף המצולם">
     <canvas></canvas>
     <div class="scan-marks"></div>
   </div>`;
@@ -301,7 +301,7 @@ export function mount(box, b, { save, name, lang = 'he', onRead = null }) {
     hint.textContent = 'מכינה את קורא הטקסט… בפעם הראשונה זה לוקח קצת זמן.';
     try {
       const { text, confidence } = await readText(b.image, { lang, onProgress: p => { hint.textContent = `קוראת את הדף… ${Math.round(p * 100)}%`; } });
-      if (!text) { hint.textContent = 'לא מצאתי טקסט בדף. אפשר לנסות "שיפור סריקה" ואז שוב.'; return; }
+      if (!text) { hint.textContent = 'לא מצאתי טקסט בדף. אפשר לנסות "שיפור התמונה" ואז שוב.'; return; }
       hint.textContent = HINTS[mode];
       b.ocr = text; b.ocrSure = Math.round(confidence); b.ocrMarks = [];
       save(); onRead?.();
@@ -310,7 +310,7 @@ export function mount(box, b, { save, name, lang = 'he', onRead = null }) {
     }
   });
   const exBtn = box.querySelector('[data-export]');
-  exBtn.onclick = () => busy(exBtn, () => exportPNG(b, (b.title || name || 'דף סרוק').replace(/[\\/:*?"<>|]/g, ' ')));
+  exBtn.onclick = () => busy(exBtn, () => exportPNG(b, (b.title || name || 'דף מצולם').replace(/[\\/:*?"<>|]/g, ' ')));
 
   const ro = new ResizeObserver(() => { if (stage.clientWidth && stage.clientWidth !== w) redraw(); });
   img.onload = () => redraw();

@@ -107,7 +107,7 @@ export async function view(desk, go, s, id, { subjIco, lang }) {
         <textarea id="a-${q.id}" class="answer-text" rows="3" placeholder="לחצי כאן כדי להקליד, לכתוב בעט אייפד או להכתיב את התשובה…">${esc(q.a)}</textarea>
         <p class="field-note" id="a-${q.id}-note" aria-live="polite"></p>
         <div class="answer-tools">
-          <button class="act" data-rec="a-${q.id}"><span class="rec">${ICON.mic}</span><span>הכתבה בקול</span></button>
+          <button class="act" data-rec="a-${q.id}"><span class="rec">${ICON.mic}</span><span>כתיבה בקול</span></button>
           <button class="act" data-pen="a-${q.id}">${ICON.pen}<span>כתיבה בעט</span></button>
           <span class="grow"></span>
           <button class="act" data-hear="a-${q.id}">${ICON.speaker}<span>השמעת התשובה שלי</span></button>
@@ -142,7 +142,7 @@ export async function view(desk, go, s, id, { subjIco, lang }) {
                ${sh.helps === false ? '' : `<button class="btn soft" data-check="${sh.questions[sh.at].id}">${ICON.checkCircle}<span>בדיקת תשובה ורמז</span></button>`}
                <button class="btn primary" id="next">${sh.at === sh.questions.length - 1 ? 'סיום ושמירה' : 'לשאלה הבאה'}</button>
              </div>`
-          : `<button class="btn soft" id="boostSheet">${ICON.books}<span>תגבור ממקורות פתוחים</span></button>
+          : `<button class="btn soft" id="boostSheet">${ICON.books}<span>עוד הסברים על הנושא</span></button>
              <div class="group">
                <button class="btn ghost" id="delSheet">מחיקת הדף</button>
                <button class="btn primary" id="saveSheet">${ICON.checkCircle}<span>${sh.status === 'saved' ? 'נשמר במחברת' : 'שמירה במחברת'}</span></button>
@@ -226,7 +226,7 @@ export async function view(desk, go, s, id, { subjIco, lang }) {
 // the header's buttons belong to the tab: a new sheet, or a photo of one
 export const headButtons = kind => kind === 'exam'
   ? `${photoButtons('צילום דף', 'data-sheet-photo', { tight: true })}
-     <button class="btn primary" id="sampleExam">${ICON.quiz}<span>הפקת מבחן לדוגמה</span></button>`
+     <button class="btn primary" id="sampleExam">${ICON.quiz}<span>מבחן לתרגול</span></button>`
   : `${photoButtons('צילום דף', 'data-sheet-photo', { tight: true })}
      <button class="btn primary" id="newSheet">${ICON.noteAdd}<span>תרגיל בית חדש</span></button>`;
 
@@ -242,10 +242,10 @@ export async function tab(body, desk, go, s, kind, { lessons, items, lang }) {
     ${kind === 'exam' ? `
       <div class="src-strip">
         <article class="src-card"><div class="row-head"><b>חומר מהמחברת</b><span class="ok-ico">${ICON.checkCircle}</span></div>
-          <p>${approved ? `${approved} שיעורים מאושרים במחברת` : 'עוד אין שיעורים מאושרים'}</p></article>
+          <p>${approved ? `${approved} שיעורים גמורים במחברת` : 'עוד אין שיעורים גמורים'}</p></article>
         <article class="src-card"><div class="row-head"><b>דפים מצולמים וסיכומים</b><span class="num">${scans + exams.filter(e => e.image).length} קבצים</span></div>
           <p>דפים סרוקים מהשיעורים ודפי תרגול שצולמו</p></article>
-        <button class="src-card src-link" data-go="subject/${s.id}/sources"><div class="row-head"><b>תגבור ממקורות פתוחים</b><span class="res-ico">${ICON.books}</span></div>
+        <button class="src-card src-link" data-go="subject/${s.id}/sources"><div class="row-head"><b>עוד הסברים על הנושא</b><span class="res-ico">${ICON.books}</span></div>
           <p>הסברים קצרים, סרטונים עם כתוביות ותרגול נוסף</p></button>
       </div>` : ''}
     <p class="saved" id="tabMsg" aria-live="polite"></p>

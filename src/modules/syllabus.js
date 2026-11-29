@@ -8,7 +8,7 @@ import { ICON, esc, twoTap, record, photoButtons } from '../core/ui.js';
 import { importImage, rotate } from '../items/scan.js';
 import { readText } from '../core/ocr.js';
 
-const STATUS = [['todo', 'עוד לא'], ['doing', 'באמצע'], ['done', 'כוסה']];
+const STATUS = [['todo', 'עוד לא'], ['doing', 'באמצע'], ['done', 'למדנו']];
 // lines on the teacher's page that are about the page, not topics: "שם המורה: …", "שנת הלימודים תשפ״ז"
 const META = /:|שנת הלימודים|מורה|כיתה|^\d{4}$/;
 // the list's own numbering goes: "1. ", "2 " (the reader sometimes drops the dot), "א) ", "• "
@@ -44,43 +44,43 @@ export function mount(el, s, lessons, { lang = 'he', onChange = () => {} } = {})
       <section class="syl-card" aria-labelledby="sylTitle">
         <header class="syl-head">
           <div class="syl-sum">
-            <h2 id="sylTitle">סילבוס לשנה</h2>
-            ${n ? `<p><span>${done} מתוך ${n} נושאים כוסו</span>${doing ? ` <span class="warn">${doing} באמצע</span>` : ''}</p>
-              <div class="syl-bar" role="progressbar" aria-label="נושאים שכוסו" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${done}">
+            <h2 id="sylTitle">נושאי השנה</h2>
+            ${n ? `<p><span>למדנו ${done} מתוך ${n} נושאים</span>${doing ? ` <span class="warn">${doing} באמצע</span>` : ''}</p>
+              <div class="syl-bar" role="progressbar" aria-label="נושאים שלמדנו" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${done}">
                 <span class="done" style="width:${100 * done / n}%"></span><span class="doing" style="width:${100 * doing / n}%"></span></div>`
               : '<p>הנושאים שצריך ללמוד השנה. מקלידים, מכתיבים או מצלמים את הדף של המורה.</p>'}
           </div>
           <div class="syl-acts">
             <button class="btn soft" id="sylAdd">${ICON.mic}<span>הוספת נושאים</span></button>
-            ${photoButtons('צילום הסילבוס', 'data-syl-photo')}
+            ${photoButtons('צילום רשימת הנושאים', 'data-syl-photo')}
           </div>
         </header>
         ${n ? `<ol class="syl-list">${list().map(row).join('')}</ol>` : ''}
         <div class="syl-new">
           <div class="field-box"><input id="sylNew" placeholder="נושא חדש" aria-label="נושא חדש" autocomplete="off"></div>
-          <button class="btn soft" data-record="sylNew">${ICON.mic}<span>הכתבה</span></button>
+          <button class="btn soft" data-record="sylNew">${ICON.mic}<span>כתיבה בקול</span></button>
           <button class="btn primary" id="sylPut">הוספה</button>
         </div>
         <p class="field-note" id="sylNew-note" aria-live="polite"></p>
       </section>`;
   };
   const picked = () => review.lines ? review.lines.filter(x => x.on && x.text.trim()).length : 0;
-  const takeLabel = () => { const k = picked(); return `${ICON.check}<span>${k === 1 ? 'הוספת נושא אחד לסילבוס' : `הוספת ${k} נושאים לסילבוס`}</span>`; };
+  const takeLabel = () => { const k = picked(); return `${ICON.check}<span>${k === 1 ? 'הוספת נושא אחד' : `הוספת ${k} נושאים`}</span>`; };
   const reviewHTML = () => `
     <section class="syl-card syl-review" aria-labelledby="sylCheck">
-      <header><h2 id="sylCheck">בדיקת הנושאים שזוהו</h2><p class="syl-hint">מסמנים את מה שנכנס לסילבוס. אפשר לתקן כל שורה.</p></header>
+      <header><h2 id="sylCheck">בדיקת הנושאים שזוהו</h2><p class="syl-hint">מסמנים את הנושאים שרוצים להוסיף. אפשר לתקן כל שורה.</p></header>
       <div class="syl-cols">
         <section class="ocr-src" aria-label="הדף המצולם">
           <div class="ocr-bar"><h3>${review.lines ? `זוהו ${review.lines.length} שורות` : 'קוראת את הדף…'}</h3><span class="grow"></span>
             <button class="icon-btn" data-zoom aria-pressed="false" aria-label="הגדלת התמונה">${ICON.search}</button>
             <button class="mini" data-turn ${review.lines ? '' : 'disabled'}>סיבוב</button>
           </div>
-          <div class="ocr-img"><img src="${review.image}" alt="דף הסילבוס המצולם"></div>
+          <div class="ocr-img"><img src="${review.image}" alt="רשימת הנושאים המצולמת"></div>
         </section>
         <section class="syl-lines" aria-label="השורות שזוהו">
           ${review.lines ? review.lines.map((x, i) => `
             <div class="syl-line ${x.on ? 'on' : ''}">
-              <input type="checkbox" data-on="${i}" ${x.on ? 'checked' : ''} aria-label="להכניס לסילבוס">
+              <input type="checkbox" data-on="${i}" ${x.on ? 'checked' : ''} aria-label="להוסיף את הנושא">
               <input class="syl-name" data-text="${i}" value="${esc(x.text)}" aria-label="נושא" data-no-voice>
               <button class="icon-btn danger" data-drop="${i}" aria-label="הסרת השורה">${ICON.trash}</button>
             </div>`).join('') : ''}

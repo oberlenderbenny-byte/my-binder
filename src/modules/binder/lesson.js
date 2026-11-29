@@ -20,7 +20,7 @@ export async function lessonsTab(body, go, s, lessons, lessonId) {
   const pagesOf = id => items.filter(i => i.lessonId === id && i.type === 'notebook');
   const cur = lessons.find(l => l.id === lessonId) || lessons[0];
   setTips(cur
-    ? ['הכל נשמר לבד בזמן שאת כותבת.', 'החיצים ליד שם השיעור עוברים לשיעור הקודם או הבא. כל השיעורים נמצאים ב"תוכן המחברת".', 'כשהדף מוכן, מקשיבים לו ולוחצים על "אישור שיעור".', 'בתחילת השיעור אפשר ללחוץ על "הקלטה". כשהמורה אומרת משהו חשוב, לוחצים על "סימנית", ואחר כך קופצים אליו בהשמעה.']
+    ? ['הכל נשמר לבד בזמן שאת כותבת.', 'החיצים ליד שם השיעור עוברים לשיעור הקודם או הבא. כל השיעורים נמצאים ב"כל המחברת".', 'כשהדף מוכן, מקשיבים לו ולוחצים על "סיימתי את השיעור".', 'בתחילת השיעור אפשר ללחוץ על "הקלטה". כשהמורה אומרת משהו חשוב, לוחצים על "סימנית", ואחר כך קופצים אליו בהשמעה.']
     : ['לוחצים על "דף שיעור חדש" וכותבים או מכתיבים מה למדתם היום.']);
   if (!cur) {
     body.innerHTML = `<section class="soon-card">${sayLine('בכל שיעור פותחים דף חדש. אפשר לכתוב, להכתיב, ואחר כך להקשיב ולאשר.', 'p', 'why')}</section>`;
@@ -37,7 +37,7 @@ function lessonSheet(el, go, s, l, page, lessons) {
   // the list is newest first: the earlier lesson is the next one in it
   const at = lessons.indexOf(l), earlier = lessons[at + 1], later = lessons[at - 1];
   const opt = x => `<button role="menuitem" data-go="lesson/${x.id}" ${x === l ? 'aria-current="true"' : ''}>
-    <span class="grow">${esc(x.name)}</span>${x.status === 'approved' ? '<span class="st ok">מאושר</span>' : '<span class="st warn">ממתין</span>'}</button>`;
+    <span class="grow">${esc(x.name)}</span>${x.status === 'approved' ? `<span class="st ok">${ICON.checkCircle}<span>גמור</span></span>` : `<span class="st warn">${ICON.working}<span>בעבודה</span></span>`}</button>`;
   el.innerHTML = `
     <article class="sheet" aria-label="${esc(l.name)}">
       <header class="sheet-head">
@@ -50,7 +50,7 @@ function lessonSheet(el, go, s, l, page, lessons) {
             <div class="lesson-menu pop-menu" id="lessonMenu" role="menu" hidden>
               ${lessons.map(opt).join('')}
               <div class="menu-sep"></div>
-              <button role="menuitem" data-go="subject/${s.id}/contents">${ICON.notes}<span>כל השיעורים בתוכן המחברת</span></button>
+              <button role="menuitem" data-go="subject/${s.id}/contents">${ICON.notes}<span>כל השיעורים בכל המחברת</span></button>
             </div>
           </div>
           <button class="icon-btn" ${later ? `data-go="lesson/${later.id}"` : 'disabled'} aria-label="השיעור הבא">${ICON.chev}</button>
@@ -59,7 +59,7 @@ function lessonSheet(el, go, s, l, page, lessons) {
         </div>
         <div class="actions">
           <button class="act lead" id="readAll">${ICON.speaker}<span>הקראה</span></button>
-          <button class="act" id="recNote" data-record-any><span class="rec">${ICON.mic}</span><span>הכתבה</span></button>
+          <button class="act" id="recNote" data-record-any><span class="rec">${ICON.mic}</span><span>כתיבה בקול</span></button>
           <button class="act" id="recLesson" aria-pressed="false" aria-label="הקלטת שיעור"><span class="rec">${ICON.recDot}</span><span>הקלטה</span></button>
           <button class="act" id="typeMode" aria-pressed="false" hidden>${draw.typeIcon()}<span>הקלדה</span></button>
           <span class="look-home" id="lookHome">${reading.picker(reading.readOf(s), s.name)}</span>
@@ -81,7 +81,7 @@ function lessonSheet(el, go, s, l, page, lessons) {
             <button class="icon-btn more-btn" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu" aria-label="עוד אפשרויות לדף">⋯</button>
             <div class="more-menu pop-menu" id="moreMenu" role="menu" hidden>
               <label class="menu-field"><span class="muted-sm">שם השיעור</span><input class="title-input" id="lessonName" value="${esc(l.name)}"></label>
-              ${(s.syllabus || []).length || l.unit ? `<label class="menu-field"><span class="muted-sm">נושא בסילבוס</span>
+              ${(s.syllabus || []).length || l.unit ? `<label class="menu-field"><span class="muted-sm">הנושא של השיעור</span>
                 <select class="title-input" id="lessonUnit"><option value="">בלי נושא</option>${[...new Set([...(s.syllabus || []).map(t => t.name), ...lessons.map(x => x.unit).filter(Boolean)])].map(u => `<option ${u === l.unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}</select></label>` : ''}
               <div class="menu-sep"></div>
               <button role="menuitem" class="menu-ai" disabled>${ICON.owlAi}<span class="grow">סידור הדף</span>${soon}</button>
@@ -95,7 +95,7 @@ function lessonSheet(el, go, s, l, page, lessons) {
       <div id="recBox"></div>
       <div id="pageBody"></div>
       <footer class="sheet-foot">
-        <button class="btn soft" id="boostLesson">${ICON.books}<span>תגבור ממקורות פתוחים</span></button>
+        <button class="btn soft" id="boostLesson">${ICON.books}<span>עוד הסברים על הנושא</span></button>
         <div class="group">
           <button class="btn soft" id="makeHomework">${ICON.quiz}<span>הכן תרגיל בית</span></button>
           <button class="btn" id="approve"></button>
@@ -108,7 +108,7 @@ function lessonSheet(el, go, s, l, page, lessons) {
   const showStatus = () => {
     const ok = l.status === 'approved';
     approveBtn.className = 'btn ' + (ok ? 'approved' : 'primary');
-    approveBtn.innerHTML = `${ICON.checkCircle}<span>${ok ? 'השיעור מאושר' : 'אישור שיעור'}</span>`;
+    approveBtn.innerHTML = `${ICON.checkCircle}<span>${ok ? 'השיעור גמור' : 'סיימתי את השיעור'}</span>`;
     el.querySelector('#statusBadge').innerHTML = statusBadge(l);
   };
   showStatus();
@@ -235,7 +235,7 @@ function lessonSheet(el, go, s, l, page, lessons) {
     if (l.status === 'approved') l.approvedAt = Date.now();
     showStatus();
     await db.put('lessons', l);
-    if (l.status === 'approved' && state.prefs.auto) speakQueue([{ text: 'השיעור אושר ונשמר בקלסר.', el: approveBtn }]);
+    if (l.status === 'approved' && state.prefs.auto) speakQueue([{ text: 'השיעור גמור ונשמר בקלסר.', el: approveBtn }]);
   };
 
   // flush a pending save when leaving the page

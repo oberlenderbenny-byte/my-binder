@@ -18,8 +18,8 @@ export const toText = item => (item.state.blocks || []).filter(b => (b.type || '
   .map(b => (b.text || '').trim()).filter(Boolean).join('\n\n');
 
 const newId = () => 'b' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-const kindName = b => b.type === 'draw' ? 'דף ' + draw.paperName(b.paper) : b.type === 'scan' ? 'דף סרוק' : 'פסקה';
-const titleOf = (b, i) => b.title || (b.type === 'text' && i === 0 ? 'עיקרי השיעור' : kindName(b));
+const kindName = b => b.type === 'draw' ? 'דף ' + draw.paperName(b.paper) : b.type === 'scan' ? 'דף מצולם' : 'פסקה';
+const titleOf = (b, i) => b.title || (b.type === 'text' && i === 0 ? 'מה למדנו היום' : kindName(b));
 
 export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he', onRender = () => {} }) {
   let s = structuredClone(item.state);
@@ -59,8 +59,8 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he',
           <div class="ocr-img"><img src="${b.image}" alt="הדף המצולם"></div>
           <p class="ocr-status" aria-live="polite">${paras(b) === 1 ? 'זוהתה פסקה אחת' : `זוהו ${paras(b)} פסקאות`}${b.ocrSure < 70 ? ' • כדאי לבדוק: חלק מהמילים אולי זוהו לא נכון' : ''}</p>
         </section>
-        <section class="ocr-txt" aria-label="טקסט מזוהה">
-          <div class="ocr-bar"><h3>טקסט מזוהה ומונגש</h3><span class="grow"></span>
+        <section class="ocr-txt" aria-label="הטקסט מהתמונה">
+          <div class="ocr-bar"><h3>הטקסט מהתמונה</h3><span class="grow"></span>
             <button class="mini" data-ocr-listen>${ICON.speaker}<span>הקראת הדף</span></button>
             <button class="mini" data-ocr-mark aria-pressed="${marking}">${ICON.pen}<span>הדגשה</span></button>
           </div>

@@ -80,7 +80,7 @@ function shell(tab) {
         <label class="toggle"><input type="checkbox" id="auto" ${state.prefs.auto ? 'checked' : ''}> הקראה אוטומטית</label>
         <div class="me-wrap">
           <button class="me-pill" id="profileBtn" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="meMenu">
-            <span class="me">${avatar('sm')}<span>${callMe() || 'הפרופיל שלי'}</span></span>
+            <span class="me">${avatar('sm')}<span>${callMe() || 'השם והתמונה שלי'}</span></span>
             <span class="me-settings">${ICON.sliders}<span class="vh">הגדרות</span>${Object.keys(due).length ? '<span class="dot" aria-label="יש תזכורת"></span>' : ''}</span>
           </button>
           <div class="me-menu pop-menu" id="meMenu" role="menu" hidden>
@@ -89,7 +89,7 @@ function shell(tab) {
               <label class="rate">קצב ההקראה <input type="range" id="rate" min="0.6" max="1.3" step="0.1" value="${state.prefs.rate}" aria-label="קצב הקראה"></label>
             </div>
             ${settings.PAGES.map(([path, ico, name]) => `<button role="menuitem" data-go="${path}">${ico}<span>${name}</span>${due[path] ? `<span class="set-due">${due[path]}</span>` : ''}</button>`).join('')}
-            <button role="menuitem" data-go="setup">${ICON.sliders}<span>שאלון ההתאמה והגדרות האייפד</span></button>
+            <button role="menuitem" data-go="setup">${ICON.sliders}<span>התאמת האייפד אלייך</span></button>
           </div>
         </div>
       </div>

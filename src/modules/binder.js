@@ -18,11 +18,11 @@ import { syllabusPage, contentsTab } from './binder/contents.js';
 import { lessonsTab } from './binder/lesson.js';
 
 const SUBTABS = [
-  ['contents', 'תוכן המחברת'],
-  ['lessons', 'שיעורים בכיתה'],
-  ['practice', 'תרגול בבית'],
-  ['exams', 'הכנה למבחן'],
-  ['sources', 'מקורות עזר'],
+  ['contents', ICON.contents, 'כל המחברת'],
+  ['lessons', ICON.notebook, 'שיעורים בכיתה'],
+  ['practice', ICON.homework, 'תרגול בבית'],
+  ['exams', ICON.exam, 'הכנה למבחן'],
+  ['sources', ICON.books, 'עוד הסברים'],
 ];
 
 // ---------- routes ----------
@@ -150,15 +150,15 @@ async function notebookDesk(desk, go, s, lessons, tab, lessonId, subjects) {
   const approved = lessons.filter(l => l.status === 'approved').length;
   const units = unitsOf(lessons).filter(Boolean).length;
   const toc = tab === 'contents', src = tab === 'sources', kind = { practice: 'homework', exams: 'exam' }[tab];
-  const sub = src ? 'הסברים קצרים, סרטונים עם כתוביות ותרגול נוסף ממקורות פתוחים ואמינים'
+  const sub = src ? 'הסברים קצרים, סרטונים עם כתוביות ותרגול נוסף מאתרים אמינים'
     : tab === 'exams' ? 'צילום דפי תרגול ותרגול שאלה אחר שאלה'
     : tab === 'practice' ? 'תרגילי בית: מקלידים, כותבים בעט או מכתיבים את התשובות'
-    : lessons.length ? `${toc && units ? count(units, 'יחידת לימוד', 'יחידות לימוד') + ' · ' : ''}${count(lessons.length, 'דף שיעור', 'דפי שיעור')} · ${approved} מאושרים` : 'עוד אין דפי שיעור';
+    : lessons.length ? `${toc && units ? count(units, 'פרק', 'פרקים') + ' · ' : ''}${count(lessons.length, 'דף שיעור', 'דפי שיעור')} · ${approved} גמורים` : 'עוד אין דפי שיעור';
   // one row: the notebook's parts, and this part's own action on the left
   desk.innerHTML = `
     <div class="nb-row">
-      <div class="subtabs" role="tablist" aria-label="חלקי המחברת ${esc(s.name)}">${SUBTABS.map(([id, label]) =>
-        `<button class="subtab" role="tab" data-tab="${id}" aria-selected="${id === tab}">${label}</button>`).join('')}</div>
+      <div class="subtabs" role="tablist" aria-label="חלקי המחברת ${esc(s.name)}">${SUBTABS.map(([id, ico, label]) =>
+        `<button class="subtab" role="tab" data-tab="${id}" aria-selected="${id === tab}">${ico}<span>${label}</span></button>`).join('')}</div>
       <div class="head-acts">
         ${toc && lessons.length ? `<button class="btn soft" id="readToc">${ICON.speaker}<span>הקראת התוכן</span></button>` : ''}
         ${src ? sources.headButtons() : kind ? sheets.headButtons(kind) : `<button class="btn primary" id="newLesson">${ICON.noteAdd}<span>דף שיעור חדש</span></button>`}

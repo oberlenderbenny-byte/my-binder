@@ -12,13 +12,13 @@ import { langOf, shortDate, count, statusBadge, unitsOf, textIn, setTopic } from
 const pagesIn = (items, id) => items.filter(i => i.lessonId === id && i.type === 'notebook').flatMap(it => it.state.blocks || []);
 // what is on the page, in a few words: "דף שורות · טקסט"
 function describe(bs) {
-  const parts = [bs.some(b => b.type === 'scan') && 'דף סרוק', bs.some(b => (b.text || '').trim()) && 'טקסט', bs.some(b => b.strokes?.length) && 'שרטוט'].filter(Boolean);
+  const parts = [bs.some(b => b.type === 'scan') && 'דף מצולם', bs.some(b => (b.text || '').trim()) && 'טקסט', bs.some(b => b.strokes?.length) && 'שרטוט'].filter(Boolean);
   return parts.join(' + ') || 'ריק';
 }
 const FILTERS = [
   ['all', 'הכל'],
-  ['approved', 'שיעורים מאושרים'],
-  ['draft', 'ממתין לאישור'],
+  ['approved', 'גמורים'],
+  ['draft', 'בעבודה'],
   ['photo', 'דפים מצולמים'],
 ];
 
@@ -26,11 +26,11 @@ const FILTERS = [
 function syllabusLine(s) {
   const list = s.syllabus || [], n = list.length, done = list.filter(t => t.status === 'done').length;
   return `<section class="syl-line">
-    ${n ? `<div class="syl-line-sum"><b>סילבוס</b><span>${done} מתוך ${n} נושאים כוסו</span>
-        <div class="syl-bar" role="progressbar" aria-label="נושאים שכוסו" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${done}"><span class="done" style="width:${100 * done / n}%"></span></div></div>
-      <button class="btn soft small" data-go-syl>${ICON.edit}<span>עריכת הסילבוס</span></button>`
-    : `<span class="syl-line-sum"><b>סילבוס</b><span>עוד אין נושאים לשנה</span></span>
-      <button class="btn soft small" data-go-syl>${ICON.plus}<span>הוספת סילבוס</span></button>`}
+    ${n ? `<div class="syl-line-sum">${ICON.topics}<b>נושאי השנה</b><span>למדנו ${done} מתוך ${n} נושאים</span>
+        <div class="syl-bar" role="progressbar" aria-label="נושאים שלמדנו" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${done}"><span class="done" style="width:${100 * done / n}%"></span></div></div>
+      <button class="btn soft small" data-go-syl>${ICON.edit}<span>עריכת הנושאים</span></button>`
+    : `<span class="syl-line-sum">${ICON.topics}<b>נושאי השנה</b><span>עוד אין נושאים לשנה</span></span>
+      <button class="btn soft small" data-go-syl>${ICON.plus}<span>הוספת נושאי השנה</span></button>`}
   </section>`;
 }
 export function syllabusPage(desk, go, s, lessons) {
@@ -50,7 +50,7 @@ export async function contentsTab(page, go, s, lessons, readBtn) {
   const body = page.querySelector('#tocBody');
   const items = await db.all('items');
   const info = new Map(lessons.map(l => { const bs = pagesIn(items, l.id); return [l.id, { bs, text: textIn(bs), photo: bs.some(b => b.type === 'scan') }]; }));
-  setTips(['כאן רואים את כל המחברת: כל דפי השיעור, לפי יחידות.', 'לוחצים על "סידור ליחידות" כדי לקבץ שיעורים לפי נושא.']);
+  setTips(['כאן רואים את כל המחברת: כל דפי השיעור, לפי פרקים.', 'לוחצים על "חלוקה לפרקים" כדי לקבץ שיעורים לפי נושא.']);
   if (!lessons.length) {
     body.innerHTML = `<section class="soon-card">${sayLine('עוד אין דפי שיעור במחברת הזו. לוחצים על "פתיחת דף שיעור חדש" כדי להתחיל.', 'p', 'why')}</section>`;
     return;
@@ -72,10 +72,10 @@ export async function contentsTab(page, go, s, lessons, readBtn) {
     const x = info.get(l.id), ok = l.status === 'approved';
     const ico = x.photo ? ICON.camera : ok ? ICON.sparkle : ICON.notes;
     const pick = arranging ? `
-      <select class="unit-pick" data-unit-of="${l.id}" aria-label="היחידה של ${esc(l.name)}">
-        <option value="">בלי יחידה</option>
+      <select class="unit-pick" data-unit-of="${l.id}" aria-label="הפרק של ${esc(l.name)}">
+        <option value="">בלי פרק</option>
         ${unitNames().map(u => `<option ${u === l.unit ? 'selected' : ''}>${esc(u)}</option>`).join('')}
-        <option value="+">+ יחידה חדשה…</option>
+        <option value="+">+ פרק חדש…</option>
       </select>` : '';
     return `
       <div class="toc-row" data-row="${l.id}">
@@ -102,17 +102,17 @@ export async function contentsTab(page, go, s, lessons, readBtn) {
         </div>
         <div class="toc-tools">
           <label class="toc-search">${ICON.search}<input type="search" id="tocFind" value="${esc(query)}" placeholder="חיפוש נושא או תאריך…" aria-label="חיפוש במחברת"></label>
-          <button class="mini" id="arrange" aria-pressed="${arranging}">${arranging ? 'סיום סידור' : 'סידור ליחידות'}</button>
+          <button class="mini" id="arrange" aria-pressed="${arranging}">${ICON.chapter}<span>${arranging ? 'סיום החלוקה' : 'חלוקה לפרקים'}</span></button>
         </div>
       </div>
       ${groups.length ? groups.map(([u, ls]) => `
         <section class="toc-unit" aria-label="${esc(u || 'דפי השיעור')}">
           <header class="toc-head">
             <div>
-              ${arranging && u ? `<input class="unit-name" data-rename="${esc(u)}" value="${esc(u)}" aria-label="שם היחידה">` : `<h3>${esc(u || (named ? 'בלי יחידה' : 'דפי השיעור'))}</h3>`}
-              <p class="toc-sub">${count(ls.length, 'דף שיעור', 'דפי שיעור')} · ${ls.filter(l => l.status === 'approved').length} מאושרים</p>
+              ${arranging && u ? `<input class="unit-name" data-rename="${esc(u)}" value="${esc(u)}" aria-label="שם הפרק">` : `<h3>${esc(u || (named ? 'בלי פרק' : 'דפי השיעור'))}</h3>`}
+              <p class="toc-sub">${count(ls.length, 'דף שיעור', 'דפי שיעור')} · ${ls.filter(l => l.status === 'approved').length} גמורים</p>
             </div>
-            <button class="mini" data-say-unit="${esc(u)}">${ICON.speaker}<span>הקראת ${u ? 'היחידה' : 'הרשימה'}</span></button>
+            <button class="mini" data-say-unit="${esc(u)}">${ICON.speaker}<span>הקראת ${u ? 'הפרק' : 'הרשימה'}</span></button>
           </header>
           <div class="toc-rows">${ls.map(row).join('')}</div>
         </section>`).join('') : `<section class="soon-card">${sayLine('לא מצאתי דפים שמתאימים לחיפוש.', 'p', 'why')}</section>`}
@@ -183,7 +183,7 @@ export async function contentsTab(page, go, s, lessons, readBtn) {
     body.querySelectorAll('[data-unit-of]').forEach(sel => sel.onchange = async () => {
       const l = lessons.find(v => v.id === sel.dataset.unitOf);
       if (sel.value !== '+') { await saveUnit(l, sel.value); return draw(); }
-      const box = Object.assign(document.createElement('input'), { className: 'unit-name', placeholder: 'שם היחידה', ariaLabel: 'שם היחידה החדשה' });
+      const box = Object.assign(document.createElement('input'), { className: 'unit-name', placeholder: 'שם הפרק', ariaLabel: 'שם הפרק החדש' });
       sel.replaceWith(box);
       box.focus();
       let done = false;
