@@ -35,7 +35,7 @@ function tokenize(src) {
   }
   return out;
 }
-function evaluate(src, ans) {
+export function evaluate(src, ans) {
   const t = tokenize(src);
   let i = 0;
   const peek = () => t[i], take = () => t[i++];
@@ -48,23 +48,24 @@ function evaluate(src, ans) {
     return v;
   }
   function term() {
-    let v = power();
+    let v = unary();
     for (;;) {
       const k = peek();
-      if (k && (k.o === '×' || k.o === '÷')) { take(); const r = power(); v = k.o === '×' ? v * r : v / r; }
+      if (k && (k.o === '×' || k.o === '÷')) { take(); const r = unary(); v = k.o === '×' ? v * r : v / r; }
       else if (startsValue(k)) v *= power();  // 2π, 3(4+1)
       else return v;
     }
   }
-  function power() {
-    const v = unary();
-    if (peek() && peek().o === '^') { take(); return v ** power(); }
-    return v;
-  }
+  // the minus sign comes after the power, as in school: −2^2 is −4, and 2^−1 is a half
   function unary() {
     if (peek() && peek().o === '-') { take(); return -unary(); }
     if (peek() && peek().o === '+') { take(); return unary(); }
-    return postfix();
+    return power();
+  }
+  function power() {
+    const v = postfix();
+    if (peek() && peek().o === '^') { take(); return v ** unary(); }
+    return v;
   }
   function postfix() {
     let v = primary();

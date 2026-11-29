@@ -29,8 +29,8 @@ const SHAPE = {
   lessons: r => str(r.subjectId),
   items: r => str(r.type) && (str(r.lessonId) || str(r.subjectId)),
 };
-class Bad extends Error {}
-function check(d) {
+export class Bad extends Error {}
+export function check(d) {
   if (!isObj(d) || d.app !== APP) throw new Error('not ours');
   if (typeof d.version !== 'number' || d.version > 1) throw new Bad('newer');
   if (!STORES.every(s => Array.isArray(d[s]))) throw new Bad('broken');
@@ -52,7 +52,7 @@ function check(d) {
 // settings from the file are taken key by key, only where they have the kind of value this version
 // expects; anything missing (an older file) keeps today's default
 const same = (a, b) => a === null || b === null || typeof a === typeof b && Array.isArray(a) === Array.isArray(b);
-const take = (into, from) => { if (isObj(from)) for (const k of Object.keys(into)) if (k in from && same(into[k], from[k])) into[k] = from[k]; };
+export const take = (into, from) => { if (isObj(from)) for (const k of Object.keys(into)) if (k in from && same(into[k], from[k])) into[k] = from[k]; };
 
 async function restore(d) {
   await db.replaceAll(Object.fromEntries(STORES.map(s => [s, d[s]])));
