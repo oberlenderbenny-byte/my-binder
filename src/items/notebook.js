@@ -6,7 +6,7 @@
 // Each notebook has its paper: squared for maths, lined for the rest. Its pages and tools follow.
 
 import { ICON, esc, twoTap, record, photoButtons } from '../core/ui.js';
-import { speakQueue } from '../core/speech.js';
+import { speakQueue, stopSpeaking, isSpeaking, onSpeaking, pieces } from '../core/speech.js';
 import * as scan from './scan.js';
 import * as draw from './draw.js';
 
@@ -61,7 +61,7 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he',
         </section>
         <section class="ocr-txt" aria-label="הטקסט מהתמונה">
           <div class="ocr-bar"><h3>הטקסט מהתמונה</h3><span class="grow"></span>
-            <button class="mini" data-ocr-listen>${ICON.speaker}<span>הקראת הדף</span></button>
+            <button class="mini" data-ocr-listen aria-pressed="false">${ICON.speaker}<span>הקראת הדף</span></button>
             <button class="mini" data-ocr-mark aria-pressed="${marking}">${ICON.pen}<span>הדגשה</span></button>
           </div>
           ${marking
@@ -154,9 +154,24 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he',
       reading = null; active = page.id;
       save(s); render();
     };
-    box.querySelector('[data-ocr-listen]').onclick = () => {
+    // one button starts the reading from the top and stops it; it shows which it will do
+    const listen = box.querySelector('[data-ocr-listen]');
+    const show = on => {
+      listen.setAttribute('aria-pressed', on);
+      listen.innerHTML = on ? `${ICON.stopSq}<span>עצירת ההקראה</span>` : `${ICON.speaker}<span>הקראת הדף</span>`;
+    };
+    let mine = false;
+    const off = onSpeaking(on => { if (!on && mine) { mine = false; show(false); } });
+    // leaving the text (back to the photo, saving, another page) ends its reading
+    disposers.push(() => { off(); if (mine) stopSpeaking(); });
+    listen.onclick = () => {
+      if (mine && isSpeaking()) return stopSpeaking();
       const rows = [...box.querySelectorAll('.ocr-line')];
-      speakQueue(rows.length ? rows.map(r => ({ text: r.textContent, el: r })) : [{ text: b.ocr.trim() || 'אין טקסט.', el: ta }]);
+      const text = (ta ? ta.value : b.ocr).trim();
+      speakQueue(rows.length ? rows.map(r => ({ text: r.textContent, el: r }))
+        : text ? pieces(text).map(t => ({ text: t, el: ta })) : [{ text: 'אין טקסט.', el: ta }]);
+      mine = isSpeaking();
+      show(mine);
     };
     box.querySelector('[data-ocr-mark]').onclick = () => { marking = !marking; render(); };
     box.querySelectorAll('.ocr-line').forEach(r => r.onclick = () => {

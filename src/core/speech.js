@@ -43,13 +43,23 @@ let live = [];
 let timer = null;
 // a second tap on the text being read pauses it, a third resumes
 let activeEl = null, paused = false;
+// each reading has its own number: lines are handed to the engine one at a time, and a reading that
+// was stopped hands over nothing more. Safari's cancel() doesn't always empty a long queue, so the
+// queue is never long: stopping really stops, and starting again starts from the first line.
+let run = 0, reading = false;
+const changes = [];
+export const onSpeaking = fn => { changes.push(fn); return () => changes.splice(changes.indexOf(fn), 1); };
+export const isSpeaking = () => reading;
+const setReading = on => { if (reading !== on) { reading = on; changes.slice().forEach(fn => fn(on)); } };
 
 export function stopSpeaking() {
+  run++;
   clearTimeout(timer);
-  if (synth && (synth.speaking || synth.pending)) synth.cancel();
+  if (synth && (synth.speaking || synth.pending || paused)) synth.cancel();
   live = [];
   activeEl = null; paused = false;
   document.querySelectorAll('.speaking').forEach(e => e.classList.remove('speaking', 'paused'));
+  setReading(false);
 }
 
 const togglePause = () => {
@@ -57,42 +67,63 @@ const togglePause = () => {
   else { synth.pause(); paused = true; activeEl.classList.add('paused'); }
 };
 
+// a long text goes to the engine a sentence or a line at a time
+export const pieces = text => text.replace(/([.!?:;])\s+/g, '$1\n').split(/\n+/).map(t => t.trim()).filter(Boolean);
+
 // items: [{ text, el }]
 export function speakQueue(items) {
   if (!synth) return;
   if (items.length === 1 && items[0].el && items[0].el === activeEl && (synth.speaking || paused)) return togglePause();
+  items = items.filter(it => it.text && it.text.trim());
   const busy = synth.speaking || synth.pending;
   stopSpeaking();
+  if (!items.length) return;
+  const me = run;
+  setReading(true);
   // when idle, speak right inside the tap, which iPad needs for the first utterance
-  if (!busy) { synth.resume(); queue(items, true); return; }
-  timer = setTimeout(() => { synth.resume(); queue(items, true); }, 150);
+  if (!busy) { synth.resume(); queue(items, me, true); return; }
+  timer = setTimeout(() => { if (me === run) { synth.resume(); queue(items, me, true); } }, 150);
 }
 
 let started = false;
-function queue(items, retry) {
+function queue(items, me, retry) {
   started = false;
   // watchdog: if nothing started speaking, the engine is stuck; reset it and try once more
   if (retry) timer = setTimeout(() => {
-    if (started || synth.speaking) return;
+    if (me !== run || started || synth.speaking) return;
     synth.cancel(); live = [];
-    setTimeout(() => { synth.resume(); queue(items, false); }, 100);
+    setTimeout(() => { if (me === run) { synth.resume(); queue(items, me, false); } }, 100);
   }, 800);
-  items.forEach(({ text, el }) => {
-    const latin = (text.match(/[A-Za-z]/g) || []).length;
-    const hebrew = (text.match(/[֐-׿]/g) || []).length;
-    const lang = latin > hebrew ? 'en-US' : 'he-IL';
-    const u = new SpeechSynthesisUtterance(lang === 'he-IL' ? clean(text) : text);
-    u.lang = lang;
-    const v = pickVoice(lang); if (v) u.voice = v;
-    u.rate = state.prefs.rate;
-    u.onstart = () => { started = true; activeEl = el; el && el.classList.add('speaking'); };
-    u.onend = u.onerror = () => {
-      if (activeEl === el) { activeEl = null; paused = false; }
-      el && el.classList.remove('speaking', 'paused');
-    };
-    live.push(u);
-    synth.speak(u);
-  });
+  say(items, 0, me);
+}
+
+function say(items, i, me) {
+  if (me !== run) return;
+  if (i >= items.length) { live = []; return setReading(false); }
+  const { text, el } = items[i];
+  const latin = (text.match(/[A-Za-z]/g) || []).length;
+  const hebrew = (text.match(/[֐-׿]/g) || []).length;
+  const lang = latin > hebrew ? 'en-US' : 'he-IL';
+  const u = new SpeechSynthesisUtterance(lang === 'he-IL' ? clean(text) : text);
+  u.lang = lang;
+  const v = pickVoice(lang); if (v) u.voice = v;
+  u.rate = state.prefs.rate;
+  u.onstart = () => {
+    if (me !== run) return;
+    started = true; activeEl = el;
+    if (el) { el.classList.add('speaking'); if (items.length > 1) el.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); }
+  };
+  let done = false;
+  u.onend = u.onerror = () => {
+    if (done) return; done = true;
+    if (me !== run) return;
+    if (activeEl === el) { activeEl = null; paused = false; }
+    // the same box read in several pieces stays lit until its last piece
+    if (el && items[i + 1]?.el !== el) el.classList.remove('speaking', 'paused');
+    say(items, i + 1, me);
+  };
+  live = [u];
+  synth.speak(u);
 }
 
 export const sayEl = el => speakQueue([{ text: (el.value !== undefined ? el.value : el.textContent).trim(), el }]);
