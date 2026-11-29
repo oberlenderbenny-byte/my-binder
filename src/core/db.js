@@ -5,7 +5,9 @@
 //   audio:   { id, recId, n, blob }   a lesson recording, a few seconds per row, in the order recorded
 //            (the lesson keeps what it is: lesson.recordings = [{ id, at, ms, mime, marks }])
 
-const NAME = 'lomda';
+import { DEMO } from './state.js';
+
+const NAME = DEMO ? 'lomda-demo' : 'lomda';  // the sample binder has a database of its own
 const VERSION = 2;
 let dbp = null;
 

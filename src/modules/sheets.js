@@ -157,7 +157,9 @@ export async function view(desk, go, s, id, { subjIco, lang }) {
   const wire = () => {
     const $ = q => desk.querySelector(q);
     if (lang === 'en') desk.querySelectorAll('.q-text, .answer-text').forEach(x => { x.lang = 'en'; x.dir = 'ltr'; });
-    desk.querySelectorAll('textarea').forEach(grow);
+    // the page is built off-screen and swapped in, where a box measures nothing: measured again once it shows
+    const growAll = (tries = 0) => desk.isConnected ? desk.querySelectorAll('textarea').forEach(grow) : tries < 30 && requestAnimationFrame(() => growAll(tries + 1));
+    growAll();
     $('#sheetName').oninput = e => { sh.title = e.target.value.trim() || sh.title; persist(); };
     sh.questions.forEach(q => {
       const qt = $('#q-' + q.id), at = $('#a-' + q.id);

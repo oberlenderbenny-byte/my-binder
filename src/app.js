@@ -1,6 +1,6 @@
 // App shell: top bar, tabs, a hash router, and the shared tap handlers.
 
-import { state, load, save } from './core/state.js';
+import { state, load, save, DEMO } from './core/state.js';
 import { stopSpeaking, sayEl } from './core/speech.js';
 import { ICON, avatar, callMe, record, listen, stopDictation, initVoicePop } from './core/ui.js';
 import * as owl from './core/owl.js';
@@ -14,7 +14,10 @@ import * as backup from './modules/backup.js';
 import * as login from './modules/login.js';
 import * as settings from './modules/settings.js';
 import * as timetable from './modules/timetable.js';
+import * as demo from './modules/demo.js';
 
+// the sample binder starts over on every open: its settings are written fresh before they are read
+if (DEMO) demo.resetState();
 load();
 // the language of the app's own words; the page's direction follows it. The layout is written
 // with start and end instead of right and left, so a left-to-right language needs only this line
@@ -68,7 +71,7 @@ const app = document.getElementById('app');
 
 function shell(tab) {
   const due = settings.reminders();
-  return `
+  return `${DEMO ? demo.strip() : ''}
     <div class="bar">
       <div class="bar-start">
         <a class="brand" href="#/" aria-label="Owlik, חזרה לקלסר">${ICON.logo}<span>Owlik</span></a>
@@ -223,7 +226,8 @@ app.addEventListener('change', e => {
 });
 
 initVoicePop();
-route();
+// the sample binder's notebooks are laid out before its first page shows
+(DEMO ? demo.seed().catch(() => {}) : Promise.resolve()).then(route);
 
 // offline support when installed to the home screen. Off on this computer while we build,
 // so every edit shows on the next refresh; not available inside claude.ai previews either.

@@ -1,7 +1,10 @@
 // Small app state (profile, preferences, setup progress) kept in localStorage.
 // Binder content lives in IndexedDB (see db.js).
 
-const KEY = 'lomda-v1';
+// the sample binder (the link with ?demo) keeps everything under names of its own, so on the same
+// iPad it never sees or touches her real binder, and her binder never sees it
+export const DEMO = typeof location !== 'undefined' && new URLSearchParams(location.search).has('demo');
+export const KEY = DEMO ? 'lomda-demo-v1' : 'lomda-v1';
 const OLD_KEY = 'ipad-setup-v1';
 
 export const AVATAR_COLORS = ['#6366F1', '#7C3AED', '#EC4899', '#F43F5E', '#F59E0B', '#10B981', '#06B6D4', '#3B82F6'];
@@ -33,7 +36,7 @@ export function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY));
     if (s) { merge(state.prefs, s.prefs); merge(state.profile, s.profile); merge(state.setup, s.setup); merge(state.timetable, s.timetable); }
-    else {
+    else if (!DEMO) {
       // first run after the single-page version: carry its answers over
       const old = JSON.parse(localStorage.getItem(OLD_KEY));
       if (old) {

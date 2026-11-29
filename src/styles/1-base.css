@@ -356,3 +356,14 @@ ol.howto li .line::before {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+/* the sample binder (the ?demo link) says so above everything, with a way to start it over */
+.demo-strip {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px;
+  margin-bottom: 12px; padding-block: 8px; padding-inline: 16px 8px; border-radius: var(--r-md);
+  background: var(--accent-soft); color: var(--accent-soft-ink); border: 1px solid var(--line-strong); font-size: 17px;
+}
+.demo-strip > span { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.demo-strip svg { width: 22px; height: 22px; }
+.demo-strip .demo-note { font-weight: 500; color: var(--fg); }
+.demo-strip .btn { min-height: 44px; }
