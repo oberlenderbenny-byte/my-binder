@@ -1,7 +1,7 @@
 // The backup file is checked whole before anything on the iPad is replaced.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { check, take, Bad } from '../src/modules/backup.js';
+import { check, take, Bad, withoutRecordings } from '../src/modules/backup.js';
 
 const file = (over = {}) => ({
   app: 'my-binder', version: 1, savedAt: 1,
@@ -73,4 +73,11 @@ test('settings missing from the file keep today\'s default', () => {
   take(into, undefined);
   take(into, 'nonsense');
   assert.deepEqual(into, { rate: 1.1, pencil: false });
+});
+
+test('recordings stay out of the file: a lesson never lists a recording whose sound is missing', () => {
+  const lessons = [{ id: 'l1', subjectId: 's1', name: 'שיעור', recordings: [{ id: 'r1', at: 1, ms: 5000, mime: 'audio/mp4', marks: [] }] }, { id: 'l2', subjectId: 's1' }];
+  const out = withoutRecordings(lessons);
+  assert.deepEqual(out, [{ id: 'l1', subjectId: 's1', name: 'שיעור' }, { id: 'l2', subjectId: 's1' }]);
+  assert.equal(lessons[0].recordings.length, 1);  // the lesson on the iPad keeps its recording
 });

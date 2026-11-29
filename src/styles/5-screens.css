@@ -234,6 +234,9 @@ a.btn { text-decoration: none; }
 .set-head h2 { font-size: 28px; }
 .set-sub { color: var(--soft); font-size: 18px; }
 .set-note { display: block; color: var(--muted); font-size: 16px; font-weight: 400; line-height: 1.5; }
+/* something she should know before relying on it (recordings aren't in the backup) */
+.set-note-warn { display: flex; align-items: flex-start; gap: 10px; padding: 12px 14px; border-radius: var(--r-md); background: color-mix(in srgb, var(--warn) 14%, transparent); border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); font-size: 17px; line-height: 1.5; color: var(--fg); }
+.set-note-warn svg { width: 22px; height: 22px; flex: none; margin-top: 2px; color: var(--warn); }
 .set-card { display: flex; flex-direction: column; gap: 14px; padding: 22px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); }
 .set-card .row-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .set-card .row-head.wrap { flex-wrap: wrap; }

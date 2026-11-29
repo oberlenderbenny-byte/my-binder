@@ -1,6 +1,8 @@
 // Backup: the whole binder and its settings in one file, to keep safe or to open on another iPad.
 // The file goes where she sends it (Files, iCloud Drive, AirDrop); nothing is uploaded from here.
 //   file: { app: 'my-binder', version: 1, savedAt, state: { prefs, profile, setup }, subjects, lessons, items }
+// Lesson recordings stay out: their sound is too big for the file, so their lines in the lesson stay
+// out too. A restored lesson never lists a recording it can't play.
 
 import * as db from '../core/db.js';
 import { state, save } from '../core/state.js';
@@ -11,9 +13,12 @@ const APP = 'my-binder', STORES = ['subjects', 'lessons', 'items'];
 const fmt = t => new Date(t).toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' });
 const mb = n => n < 1e6 ? Math.max(1, Math.round(n / 1e3)) + ' KB' : (n / 1e6).toFixed(1) + ' MB';
 
+// a lesson as it goes into the file, or comes out of one: without its recordings
+export const withoutRecordings = lessons => lessons.map(({ recordings, ...l }) => l);
 async function pack() {
   const out = { app: APP, version: 1, savedAt: Date.now(), state: structuredClone(state) };
   for (const s of STORES) out[s] = await db.all(s);
+  out.lessons = withoutRecordings(out.lessons);
   return out;
 }
 const counts = d => `${d.subjects.length} מחברות · ${d.lessons.length} שיעורים`;
@@ -54,14 +59,17 @@ export function check(d) {
 const same = (a, b) => a === null || b === null || typeof a === typeof b && Array.isArray(a) === Array.isArray(b);
 export const take = (into, from) => { if (isObj(from)) for (const k of Object.keys(into)) if (k in from && same(into[k], from[k])) into[k] = from[k]; };
 
+// the recordings on this iPad go with the binder they belonged to; an older file's lines for
+// recordings are dropped, since their sound isn't in it
 async function restore(d) {
-  await db.replaceAll(Object.fromEntries(STORES.map(s => [s, d[s]])));
+  await db.replaceAll({ subjects: d.subjects, lessons: withoutRecordings(d.lessons), items: d.items, audio: [] });
   for (const k of ['prefs', 'profile', 'setup', 'timetable']) take(state[k], d.state?.[k]);
   return save();
 }
 
 export async function render(main, { go }) {
   const now = await pack(), last = state.prefs.lastBackup;
+  const recs = (await db.all('lessons')).reduce((n, l) => n + (l.recordings?.length || 0), 0);
   // how much room the binder takes on the iPad, and whether the browser promised to keep it
   let room = '';
   try {
@@ -81,7 +89,7 @@ export async function render(main, { go }) {
       </div>
       ${room ? `<p class="set-sub">${room}</p>` : ''}
       <p class="saved" id="backupMsg" aria-live="polite"></p>
-      ${now.lessons.some(l => l.recordings?.length) ? '<p class="set-sub">הקלטות של שיעורים לא נכנסות לגיבוי, כי הן גדולות מדי. הן נשמרות רק באייפד הזה.</p>' : ''}
+      <p class="set-note-warn">${ICON.mic}<span><b>הקלטות של שיעורים לא נכנסות לגיבוי</b>, כי הן גדולות מדי. הן נשמרות רק באייפד הזה${recs ? ` (עכשיו יש ${recs === 1 ? 'הקלטה אחת' : recs + ' הקלטות'})` : ''}.</span></p>
       <label class="set-opt check ${state.prefs.backupNag ? 'on' : ''}"><span class="set-opt-main"><span><b>תזכורת לגבות פעם בשבוע</b><span class="set-note">נקודה קטנה בתפריט ההגדרות כשעבר שבוע מהגיבוי האחרון</span></span></span>
         <input type="checkbox" id="nag" ${state.prefs.backupNag ? 'checked' : ''}></label>
     </article>
@@ -154,7 +162,8 @@ export async function render(main, { go }) {
     msg.textContent = '';
     main.querySelector('#restoreWhat').textContent =
       `בקובץ ${incoming.savedAt ? `מ-${fmt(incoming.savedAt)}` : 'הזה'}: ${counts(incoming)}. מה שיש כאן עכשיו (${counts(now)}) יוחלף בו.`
-      + (incoming.loose ? ` בקובץ יש גם ${incoming.loose} שיעורים או דפים שלא שייכים לאף מחברת. הם יישמרו, אבל לא יופיעו בקלסר.` : '');
+      + (incoming.loose ? ` בקובץ יש גם ${incoming.loose} שיעורים או דפים שלא שייכים לאף מחברת. הם יישמרו, אבל לא יופיעו בקלסר.` : '')
+      + (recs ? ` שימי לב: ${recs === 1 ? 'הקלטת השיעור שבאייפד הזה תימחק' : `${recs} הקלטות השיעורים שבאייפד הזה יימחקו`}, כי הקלטות לא נשמרות בגיבוי.` : '');
     card.hidden = false;
   };
   twoTap(main.querySelector('#doRestore'), 'בטוח? לחיצה נוספת מחליפה', async () => {

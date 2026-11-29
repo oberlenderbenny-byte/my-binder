@@ -38,26 +38,34 @@ function open() {
 // a write that fails (the iPad's storage is full, most often) aborts its transaction: it is reported
 // to the app, which tells her, instead of the save quietly never finishing
 const failed = err => { window.dispatchEvent(new CustomEvent('save-failed', { detail: err })); return err; };
-const run = (store, mode, fn) => open().then(db => new Promise((resolve, reject) => {
+// every write still on its way, so a new version can wait for them before it takes over
+const writing = new Set();
+const tracked = p => { writing.add(p); const off = () => writing.delete(p); p.then(off, off); return p; };
+export const settled = () => Promise.allSettled([...writing]);
+const run = (store, mode, fn) => (mode === 'readwrite' ? tracked : x => x)(open().then(db => new Promise((resolve, reject) => {
   const tx = db.transaction(store, mode);
   const req = fn(tx.objectStore(store));
   tx.oncomplete = () => resolve(req && req.result);
   tx.onerror = () => {};  // the abort below reports it
   tx.onabort = () => reject(mode === 'readwrite' ? failed(tx.error) : tx.error);
-}));
+})));
 // several stores in one transaction: everything in it is written, or nothing is
-const together = (stores, fn) => open().then(db => new Promise((resolve, reject) => {
+const together = (stores, fn) => tracked(open().then(db => new Promise((resolve, reject) => {
   const tx = db.transaction(stores, 'readwrite');
   try { fn(name => tx.objectStore(name)); } catch (e) { tx.abort(); return reject(e); }
   tx.oncomplete = () => resolve();
   tx.onerror = () => {};
   tx.onabort = () => reject(failed(tx.error));
-}));
+})));
 
 // pages with a save still waiting register here; the app runs them when it goes to the background
 // (another app, the iPad sleeping, Safari closing), so the last stroke is never lost
 const leaving = new Set();
 export const onLeave = fn => { leaving.add(fn); return () => leaving.delete(fn); };
+// work that must not be cut off by a reload (a lesson being recorded) holds the app while it lasts
+const holding = new Set();
+export const hold = () => { const h = {}; holding.add(h); return () => holding.delete(h); };
+export const busy = () => holding.size > 0;
 export const flushAll = () => Promise.all([...leaving].map(fn => { try { return Promise.resolve(fn()).catch(() => {}); } catch (e) { return null; } }));
 
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);

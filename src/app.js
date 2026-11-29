@@ -104,10 +104,20 @@ function shell(tab) {
     <main id="main" class="app-main" style="display:flex;flex-direction:column;gap:20px"></main>`;
 }
 
-let cleanup = null, seq = 0, updateReady = false;
-const freshStart = async () => { await db.flushAll(); location.reload(); };
+let cleanup = null, seq = 0, updateReady = false, restarting = false;
+// the new version takes over only once her work is safe: every waiting save is written, and nothing
+// is still being written. Never during a recording; it waits for her next move after the recording ends.
+const freshStart = async () => {
+  if (restarting || db.busy()) return false;
+  restarting = true;
+  await db.flushAll();
+  await db.settled();
+  location.reload();
+  return true;
+};
 async function route() {
-  if (updateReady) return freshStart();
+  if (restarting) return;
+  if (updateReady && await freshStart()) return;
   const my = ++seq;
   // first run: get to know her before anything else
   // #/start is the direct link: straight into the binder, getting to know her can wait for the menu
@@ -173,7 +183,9 @@ const AWAY = 20 * 60e3;
 let autoOpen = true, hiddenAt = 0;
 document.addEventListener('visibilitychange', async () => {
   // the iPad pauses a reading in the background and can leave the voice stuck: end it cleanly
-  if (document.hidden) { hiddenAt = Date.now(); stopSpeaking(); if (updateReady) freshStart(); else db.flushAll(); return; }
+  if (document.hidden) { hiddenAt = Date.now(); stopSpeaking(); if (updateReady) freshStart().then(ok => ok || db.flushAll()); else db.flushAll(); return; }
+  // back from the background before the reload went through: finish it now, the work is saved
+  if (restarting) return location.reload();
   if (!hiddenAt || Date.now() - hiddenAt < AWAY) return;
   const to = await binder.fromTimetable(current());
   if (to) go(to);

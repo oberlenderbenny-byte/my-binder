@@ -121,7 +121,7 @@ export function mount(box, l, { button }) {
     const rec = { id: db.uid(), at: Date.now(), ms: 0, mime: r.mimeType || mime, marks: [] };
     l.recordings = [...(l.recordings || []), rec];
     db.put('lessons', l);
-    live = { rec, r, stream, start: Date.now(), lock: null, cut: false };
+    live = { rec, r, stream, start: Date.now(), lock: null, cut: false, free: db.hold() };
     note = '';
     let n = 0;
     // each piece is written as it comes, in order, with the lesson's note of how long it is so far
@@ -135,6 +135,7 @@ export function mount(box, l, { button }) {
       stream.getTracks().forEach(t => t.stop());
       try { live?.lock?.release(); } catch (e) {}
       const cut = live?.cut;
+      live?.free();
       live = null;
       chains.get(rec.id)?.then(() => { if (cut) note = 'ההקלטה נעצרה כשהאייפד ננעל או כשיצאת מהאפליקציה. מה שהוקלט עד אז נשמר.'; if (box.isConnected) draw(); });
       if (box.isConnected) draw();
