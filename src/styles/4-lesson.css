@@ -280,8 +280,8 @@ body.focus .sheet-head { position: static; }
 .photo-pair { display: inline-flex; }
 .photo-pair > .btn:first-child { padding-inline: 20px; border-start-end-radius: 0; border-end-end-radius: 0; }
 .photo-pair > .photo-lib { width: 56px; padding: 0; border-start-start-radius: 0; border-end-start-radius: 0; border-inline-start: 1px solid var(--line-strong); }
-.toc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
-.filters, .toc-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.toc-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.filters, .toc-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .filters .mini[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-soft-ink); border-color: var(--line-strong); }
 .toc-search {
   display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; min-width: 240px;

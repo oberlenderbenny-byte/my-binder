@@ -242,7 +242,7 @@ body.focus .nb-row, body.focus .nb-sub { display: none !important; }
 .syl-note { margin: 0; color: var(--muted); font-size: 16px; }
 .syl-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-top: 12px; border-top: 1px solid var(--line); }
 .syl-foot .btn { min-height: 48px; }
-.syl-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 18px; margin-bottom: 14px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); }
+.syl-line { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 12px 18px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line); }
 .syl-line-sum { flex: 1; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 18px; color: var(--soft); }
 .syl-line-sum b { color: var(--ink); font-size: 19px; }
 .syl-line .syl-bar { flex: 1; min-width: 120px; max-width: 320px; }

@@ -60,6 +60,10 @@
 .shelf-foot:hover b { color: var(--fg); }
 
 .desk { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.desk-page { display: contents; }
+/* the parts of a tab, one under another with room between them */
+.stack { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.stack > .saved:empty { display: none; }
 .desk-head {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px;
   padding: 20px 24px; border-radius: var(--r-lg); background: var(--surface); border: 1px solid var(--line);
@@ -116,7 +120,7 @@
 
 /* full screen: the page alone */
 body.focus .bar, body.focus .tabs, body.focus .owl-panel, body.focus .shelf, body.focus .desk-head,
-body.focus .subtabs, body.focus .lesson-side, body.focus .desk > .nav { display: none !important; }
+body.focus .subtabs, body.focus .lesson-side, body.focus .desk > .nav, body.focus .desk-page > .nav { display: none !important; }
 body.focus .app { max-width: none; }
 body.focus .binder, body.focus .lessons-layout { grid-template-columns: minmax(0, 1fr) !important; }
 body.focus .sheet { min-height: calc(100vh - 48px); }

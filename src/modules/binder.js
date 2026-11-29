@@ -72,12 +72,24 @@ async function open(main, go, { subjectId, tab = 'lessons', lessonId, sheetId, c
   const desk = main.querySelector('#desk');
   if (adding) return addSubject(desk, go, subjects);
   if (editing.shelf) return editNotebooks(desk, go, subjects, s, lessons);
-  if (checkQ) return checking.view(desk, go, s, sheetId, checkQ, { subjIco });
-  if (building) return examgen.view(desk, go, s, { subjIco });
-  if (boostOn) return boost.view(desk, go, s, boostOn, { subjIco, lang: langOf(s) });
-  if (sheetId) return sheets.view(desk, go, s, sheetId, { subjIco, lang: langOf(s) });
+  // a page opened from a part of the notebook keeps the notebook's parts above it, that part marked,
+  // so the way back is one tap
+  if (checkQ || building || boostOn || sheetId) {
+    const it = sheetId && await db.get('items', sheetId);
+    const from = building || it?.kind === 'exam' ? 'exams' : boostOn ? 'sources' : 'practice';
+    desk.innerHTML = `<div class="nb-row">${subtabs(s, from)}</div><div class="desk-page" id="deskPage"></div>`;
+    desk.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => go(`subject/${s.id}/${b.dataset.tab}`));
+    const page = desk.querySelector('#deskPage');
+    if (checkQ) return checking.view(page, go, s, sheetId, checkQ, { subjIco });
+    if (building) return examgen.view(page, go, s, { subjIco });
+    if (boostOn) return boost.view(page, go, s, boostOn, { subjIco, lang: langOf(s) });
+    return sheets.view(page, go, s, sheetId, { subjIco, lang: langOf(s) });
+  }
   return notebookDesk(desk, go, s, lessons.filter(l => l.subjectId === s.id), tab, lessonId, subjects);
 }
+
+const subtabs = (s, tab) => `<div class="subtabs" role="tablist" aria-label="חלקי המחברת ${esc(s.name)}">${SUBTABS.map(([id, ico, label]) =>
+  `<button class="subtab" role="tab" data-tab="${id}" aria-selected="${id === tab}">${ico}<span>${label}</span></button>`).join('')}</div>`;
 
 function switcher(subjects, lessons, active) {
   if (!subjects.length) return '';
@@ -157,8 +169,7 @@ async function notebookDesk(desk, go, s, lessons, tab, lessonId, subjects) {
   // one row: the notebook's parts, and this part's own action on the left
   desk.innerHTML = `
     <div class="nb-row">
-      <div class="subtabs" role="tablist" aria-label="חלקי המחברת ${esc(s.name)}">${SUBTABS.map(([id, ico, label]) =>
-        `<button class="subtab" role="tab" data-tab="${id}" aria-selected="${id === tab}">${ico}<span>${label}</span></button>`).join('')}</div>
+      ${subtabs(s, tab)}
       <div class="head-acts">
         ${toc && lessons.length ? `<button class="btn soft" id="readToc">${ICON.speaker}<span>הקראת התוכן</span></button>` : ''}
         ${src ? sources.headButtons() : kind ? sheets.headButtons(kind) : `<button class="btn primary" id="newLesson">${ICON.noteAdd}<span>דף שיעור חדש</span></button>`}
@@ -166,7 +177,7 @@ async function notebookDesk(desk, go, s, lessons, tab, lessonId, subjects) {
     </div>
     ${toc || kind || src ? `<p class="nb-sub">${sub}</p>` : ''}
     ${tab === 'lessons' ? tableStrip(s, subjects, lessons) : ''}
-    <div id="tabBody"></div>`;
+    <div id="tabBody" class="stack"></div>`;
 
   desk.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => go(`subject/${s.id}/${b.dataset.tab}`));
   const nl = desk.querySelector('#newLesson');

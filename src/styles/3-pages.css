@@ -22,8 +22,8 @@
 .block-card.draw .block-head { padding: 10px 16px; background: var(--surface-low); border-bottom: 1px solid var(--line); }
 .block-card.draw .draw-wrap { border: 0; border-radius: 0; }
 .block-card.draw .block-tools { padding: 8px 12px; border-top: 1px solid var(--line); background: var(--surface-low); }
-.block-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.block-tools { display: flex; justify-content: flex-end; gap: 6px; }
+.block-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.block-tools { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; }
 .block-text {
   width: 100%; min-height: 3.4em; resize: none; overflow: hidden; border: 0; padding: 4px 0; background: transparent;
   font: inherit; font-size: calc(20px * var(--rs, 1)); line-height: var(--lh, 1.7); color: var(--paper-ink, var(--fg));

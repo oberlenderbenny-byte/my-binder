@@ -45,7 +45,7 @@ export function syllabusPage(desk, go, s, lessons) {
 }
 
 export async function contentsTab(page, go, s, lessons, readBtn) {
-  page.innerHTML = `${syllabusLine(s)}<div id="tocBody"></div>`;
+  page.innerHTML = `${syllabusLine(s)}<div id="tocBody" class="stack"></div>`;
   page.querySelector('[data-go-syl]').onclick = () => go(`subject/${s.id}/syllabus`);
   const body = page.querySelector('#tocBody');
   const items = await db.all('items');
