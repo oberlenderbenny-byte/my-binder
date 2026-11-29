@@ -5,7 +5,7 @@
 //   scanned page:  { id, type: 'scan', title, image, strokes, marks } (see scan.js)
 // Each notebook has its paper: squared for maths, lined for the rest. Its pages and tools follow.
 
-import { ICON, esc, twoTap, record } from '../core/ui.js';
+import { ICON, esc, twoTap, record, photoButtons } from '../core/ui.js';
 import { speakQueue } from '../core/speech.js';
 import * as scan from './scan.js';
 import * as draw from './draw.js';
@@ -46,7 +46,7 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he',
         </div>
         <div class="ocr-acts">
           ${b.toText ? '<button class="btn soft" data-ocr-cancel>ביטול</button>' : `<button class="btn soft" data-ocr-back>חזרה לתמונה</button>
-          <label class="btn soft">${ICON.camera}<span>צילום דף נוסף</span><input type="file" accept="image/*" hidden data-ocr-more></label>`}
+          ${photoButtons('צילום דף נוסף', 'data-ocr-more')}`}
           <button class="btn primary" data-ocr-save>${ICON.check}<span>${b.toText ? 'הכנסה לדף' : 'שמירה כדף שיעור'}</span></button>
         </div>
       </header>
@@ -142,7 +142,7 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he',
     if (b.toText) box.querySelector('[data-ocr-cancel]').onclick = () => { drop(); reading = null; save(s); render(); };
     else {
       box.querySelector('[data-ocr-back]').onclick = () => { reading = null; render(); };
-      box.querySelector('[data-ocr-more]').onchange = e => { const f = e.target.files[0]; if (f) { reading = null; addScan(f); } };
+      box.querySelectorAll('[data-ocr-more]').forEach(i => i.onchange = e => { const f = e.target.files[0]; if (f) { reading = null; addScan(f); } });
     }
     // the text becomes a page of its own right after the photo (or in its place), to keep writing in
     box.querySelector('[data-ocr-save]').onclick = () => {

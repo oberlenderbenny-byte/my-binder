@@ -2,9 +2,11 @@
 //   subject: { id, name, color, order, createdAt }
 //   lesson:  { id, subjectId, name, createdAt }
 //   item:    { id, lessonId, type, title, state, createdAt, updatedAt }
+//   audio:   { id, recId, n, blob }   a lesson recording, a few seconds per row, in the order recorded
+//            (the lesson keeps what it is: lesson.recordings = [{ id, at, ms, mime, marks }])
 
 const NAME = 'lomda';
-const VERSION = 1;
+const VERSION = 2;
 let dbp = null;
 
 function open() {
@@ -12,11 +14,13 @@ function open() {
   dbp = new Promise((resolve, reject) => {
     if (!window.indexedDB) throw new Error('no storage');
     const req = indexedDB.open(NAME, VERSION);
+    // version 1 had the binder; version 2 adds the lesson recordings beside it, touching nothing else
     req.onupgradeneeded = () => {
-      const db = req.result;
-      db.createObjectStore('subjects', { keyPath: 'id' });
-      db.createObjectStore('lessons', { keyPath: 'id' }).createIndex('subjectId', 'subjectId');
-      db.createObjectStore('items', { keyPath: 'id' }).createIndex('lessonId', 'lessonId');
+      const db = req.result, has = n => db.objectStoreNames.contains(n);
+      if (!has('subjects')) db.createObjectStore('subjects', { keyPath: 'id' });
+      if (!has('lessons')) db.createObjectStore('lessons', { keyPath: 'id' }).createIndex('subjectId', 'subjectId');
+      if (!has('items')) db.createObjectStore('items', { keyPath: 'id' }).createIndex('lessonId', 'lessonId');
+      if (!has('audio')) db.createObjectStore('audio', { keyPath: 'id' }).createIndex('recId', 'recId');
     };
     req.onsuccess = () => {
       // another tab opening a newer version: let it, and open again on the next read or write
@@ -63,21 +67,44 @@ export const all = (store) => run(store, 'readonly', s => s.getAll());
 export const clear = (store) => run(store, 'readwrite', s => s.clear());
 export const byIndex = (store, index, key) => run(store, 'readonly', s => s.index(index).getAll(key));
 
+// a recording's rows, found by its id and deleted inside a transaction that is already open
+const dropRec = (store, recId) => {
+  const req = store.index('recId').openKeyCursor(IDBKeyRange.only(recId));
+  req.onsuccess = () => { const c = req.result; if (c) { store.delete(c.primaryKey); c.continue(); } };
+};
+const recsOf = lessons => lessons.flatMap(l => (l.recordings || []).map(r => r.id));
+
 // deleting a parent removes everything under it, in one go so nothing is left behind half-deleted
 export async function deleteLesson(id) {
-  const items = await byIndex('items', 'lessonId', id);
-  await together(['lessons', 'items'], st => { items.forEach(it => st('items').delete(it.id)); st('lessons').delete(id); });
+  const l = await get('lessons', id), items = await byIndex('items', 'lessonId', id);
+  await together(['lessons', 'items', 'audio'], st => {
+    items.forEach(it => st('items').delete(it.id));
+    recsOf(l ? [l] : []).forEach(r => dropRec(st('audio'), r));
+    st('lessons').delete(id);
+  });
 }
 export async function deleteSubject(id) {
   const lessons = await byIndex('lessons', 'subjectId', id), ids = new Set(lessons.map(l => l.id));
   // its lessons' pages, and its homework and practice sheets
   const items = (await all('items')).filter(it => ids.has(it.lessonId) || it.subjectId === id);
-  await together(['subjects', 'lessons', 'items'], st => {
+  await together(['subjects', 'lessons', 'items', 'audio'], st => {
     items.forEach(it => st('items').delete(it.id));
+    recsOf(lessons).forEach(r => dropRec(st('audio'), r));
     lessons.forEach(l => st('lessons').delete(l.id));
     st('subjects').delete(id);
   });
 }
+
+// ---------- lesson recordings ----------
+export const putAudio = row => put('audio', row);
+// the whole recording, in order; empty when it isn't on this iPad (a backup from another one)
+export const audioOf = async recId => (await byIndex('audio', 'recId', recId)).sort((a, b) => a.n - b.n);
+// one recording out of a lesson: its sound and its line in the lesson go together
+export const deleteRecording = (lesson, recId) => together(['lessons', 'audio'], st => {
+  lesson.recordings = (lesson.recordings || []).filter(r => r.id !== recId);
+  dropRec(st('audio'), recId);
+  st('lessons').put(lesson);
+});
 // a few rows in several stores, written together (a lesson and its page)
 export const replaceSome = data => together(Object.keys(data), st => {
   for (const [name, rows] of Object.entries(data)) rows.forEach(r => st(name).put(r));

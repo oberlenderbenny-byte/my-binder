@@ -81,6 +81,7 @@ export async function render(main, { go }) {
       </div>
       ${room ? `<p class="set-sub">${room}</p>` : ''}
       <p class="saved" id="backupMsg" aria-live="polite"></p>
+      ${now.lessons.some(l => l.recordings?.length) ? '<p class="set-sub">הקלטות של שיעורים לא נכנסות לגיבוי, כי הן גדולות מדי. הן נשמרות רק באייפד הזה.</p>' : ''}
       <label class="set-opt check ${state.prefs.backupNag ? 'on' : ''}"><span class="set-opt-main"><span><b>תזכורת לגבות פעם בשבוע</b><span class="set-note">נקודה קטנה בתפריט ההגדרות כשעבר שבוע מהגיבוי האחרון</span></span></span>
         <input type="checkbox" id="nag" ${state.prefs.backupNag ? 'checked' : ''}></label>
     </article>

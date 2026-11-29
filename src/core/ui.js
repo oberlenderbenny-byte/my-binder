@@ -34,6 +34,11 @@ export const ICON = {
   bookmark: svg('<path d="M6 3h12v18l-6-4-6 4z"/><path d="M12 7v6M9 10h6"/>'),
   play: svg('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m10 9 5 3-5 3z" fill="currentColor"/>'),
   quiz: svg('<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6V14"/><path d="M12 17.5h0"/>'),
+  recDot: svg('<circle cx="12" cy="12" r="6" fill="currentColor" stroke="none"/>'),
+  playTri: svg('<path d="M8 5v14l11-7z" fill="currentColor"/>'),
+  pause: svg('<path d="M9 6v12M15 6v12"/>', 'stroke-width="3"'),
+  stopSq: svg('<rect x="7" y="7" width="10" height="10" rx="1.5" fill="currentColor" stroke="none"/>'),
+  images: svg('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 16-5-5-9 8"/>'),
   camera: svg('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
   checkCircle: svg('<circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/>'),
   sidebar: svg('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/>'),
@@ -53,6 +58,16 @@ export const ICON = {
 
 // a part that needs a language model, not connected yet: the robot owl and "בקרוב"
 export const aiSoon = () => `<span class="badge soon ai">${ICON.owlAi}<span>בקרוב</span></span>`;
+// a photo of a page: straight from the camera, or one already on the iPad (photos or files).
+// Two labels around hidden file inputs with the same attributes, so one handler takes either.
+// Where the row is tight (a tab's header), the photos one is a square joined to the camera button
+export const photoButtons = (label, attrs = '', { tight = false } = {}) => tight ? `
+  <span class="photo-pair">
+    <label class="btn soft">${ICON.camera}<span>${label}</span><input type="file" accept="image/*" capture="environment" hidden ${attrs}></label>
+    <label class="btn soft photo-lib" title="מהתמונות" aria-label="מהתמונות">${ICON.images}<input type="file" accept="image/*" hidden ${attrs}></label>
+  </span>` : `
+  <label class="btn soft">${ICON.camera}<span>${label}</span><input type="file" accept="image/*" capture="environment" hidden ${attrs}></label>
+  <label class="btn soft">${ICON.images}<span>מהתמונות</span><input type="file" accept="image/*" hidden ${attrs}></label>`;
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export const callMe = () => esc((state.profile.nick || state.profile.name).trim());
 

@@ -7,7 +7,7 @@
 // Checking an answer opens check.js; a sample exam is built in examgen.js.
 
 import * as db from '../core/db.js';
-import { ICON, esc, sayLine, record, listen, oneAtATime } from '../core/ui.js';
+import { ICON, esc, sayLine, record, listen, oneAtATime, photoButtons } from '../core/ui.js';
 import { speakQueue } from '../core/speech.js';
 import { setTips } from '../core/owl.js';
 import { importImage } from '../items/scan.js';
@@ -225,9 +225,9 @@ export async function view(desk, go, s, id, { subjIco, lang }) {
 // ---------- the two tabs ----------
 // the header's buttons belong to the tab: a new sheet, or a photo of one
 export const headButtons = kind => kind === 'exam'
-  ? `<label class="btn soft" id="photoSheet">${ICON.camera}<span>צילום דף תרגול</span><input type="file" accept="image/*" hidden></label>
+  ? `${photoButtons('צילום דף', 'data-sheet-photo', { tight: true })}
      <button class="btn primary" id="sampleExam">${ICON.quiz}<span>הפקת מבחן לדוגמה</span></button>`
-  : `<label class="btn soft" id="photoSheet">${ICON.camera}<span>צילום דף עבודה</span><input type="file" accept="image/*" hidden></label>
+  : `${photoButtons('צילום דף', 'data-sheet-photo', { tight: true })}
      <button class="btn primary" id="newSheet">${ICON.noteAdd}<span>תרגיל בית חדש</span></button>`;
 
 export async function tab(body, desk, go, s, kind, { lessons, items, lang }) {
@@ -250,7 +250,7 @@ export async function tab(body, desk, go, s, kind, { lessons, items, lang }) {
       </div>` : ''}
     <p class="saved" id="tabMsg" aria-live="polite"></p>
     ${list || `<section class="soon-card">${sayLine(kind === 'exam'
-      ? 'עוד אין דפי תרגול. לוחצים על "צילום דף תרגול" ומצלמים דף מהמורה.'
+      ? 'עוד אין דפי תרגול. לוחצים על "צילום דף" ומצלמים דף מהמורה.'
       : 'עוד אין תרגילי בית. מצלמים את דף העבודה, או לוחצים על "תרגיל בית חדש" ומקלידים את השאלות.', 'p', 'why')}</section>`}`;
   body.querySelectorAll('[data-sheet]').forEach(b => b.onclick = () => go('sheet/' + b.dataset.sheet));
   const se = desk.querySelector('#sampleExam');
@@ -258,12 +258,11 @@ export async function tab(body, desk, go, s, kind, { lessons, items, lang }) {
   const msg = text => { body.querySelector('#tabMsg').textContent = text; };
   const nb = desk.querySelector('#newSheet');
   if (nb) nb.onclick = async () => go('sheet/' + (await create(s, kind)).id);
-  const photo = desk.querySelector('#photoSheet input');
-  if (photo) photo.onchange = async () => {
+  desk.querySelectorAll('[data-sheet-photo]').forEach(photo => photo.onchange = async () => {
     const f = photo.files[0];
     photo.value = '';
     if (!f) return;
     try { go('sheet/' + (await fromPhoto(s, kind, f, lang, msg)).id); }
     catch (e) { msg('לא הצלחתי לפתוח את התמונה. נסי תמונה אחרת.'); }
-  };
+  });
 }

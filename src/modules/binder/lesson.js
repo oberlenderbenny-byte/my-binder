@@ -12,6 +12,7 @@ import * as reading from '../../core/reading.js';
 import { setDictContext } from '../../core/dict.js';
 import * as sheets from '../sheets.js';
 import * as sources from '../sources.js';
+import * as recording from './recording.js';
 import { paperOf, PAPER_NAME, langOf, fmtDate, soon, statusBadge, textIn, setTopic } from './common.js';
 
 export async function lessonsTab(body, go, s, lessons, lessonId) {
@@ -19,7 +20,7 @@ export async function lessonsTab(body, go, s, lessons, lessonId) {
   const pagesOf = id => items.filter(i => i.lessonId === id && i.type === 'notebook');
   const cur = lessons.find(l => l.id === lessonId) || lessons[0];
   setTips(cur
-    ? ['הכל נשמר לבד בזמן שאת כותבת.', 'החיצים ליד שם השיעור עוברים לשיעור הקודם או הבא. כל השיעורים נמצאים ב"תוכן המחברת".', 'כשהדף מוכן, מקשיבים לו ולוחצים על "אישור שיעור".']
+    ? ['הכל נשמר לבד בזמן שאת כותבת.', 'החיצים ליד שם השיעור עוברים לשיעור הקודם או הבא. כל השיעורים נמצאים ב"תוכן המחברת".', 'כשהדף מוכן, מקשיבים לו ולוחצים על "אישור שיעור".', 'בתחילת השיעור אפשר ללחוץ על "הקלטה". כשהמורה אומרת משהו חשוב, לוחצים על "סימנית", ואחר כך קופצים אליו בהשמעה.']
     : ['לוחצים על "דף שיעור חדש" וכותבים או מכתיבים מה למדתם היום.']);
   if (!cur) {
     body.innerHTML = `<section class="soon-card">${sayLine('בכל שיעור פותחים דף חדש. אפשר לכתוב, להכתיב, ואחר כך להקשיב ולאשר.', 'p', 'why')}</section>`;
@@ -59,6 +60,7 @@ function lessonSheet(el, go, s, l, page, lessons) {
         <div class="actions">
           <button class="act lead" id="readAll">${ICON.speaker}<span>הקראה</span></button>
           <button class="act" id="recNote" data-record-any><span class="rec">${ICON.mic}</span><span>הכתבה</span></button>
+          <button class="act" id="recLesson" aria-pressed="false" aria-label="הקלטת שיעור"><span class="rec">${ICON.recDot}</span><span>הקלטה</span></button>
           <button class="act" id="typeMode" aria-pressed="false" hidden>${draw.typeIcon()}<span>הקלדה</span></button>
           <span class="look-home" id="lookHome">${reading.picker(reading.readOf(s), s.name)}</span>
           <span class="act-sep" aria-hidden="true"></span>
@@ -68,8 +70,10 @@ function lessonSheet(el, go, s, l, page, lessons) {
             <div class="pop-menu add-menu" id="addMenu" role="menu" hidden>
               ${['grid', 'lines', 'plain'].filter(p => p !== paperOf(s)).map(p => `<button role="menuitem" data-add-paper="${p}"><span class="page-thumb paper-${p}" aria-hidden="true"></span><span>דף ${PAPER_NAME[p]}</span></button>`).join('')}
               <div class="menu-sep"></div>
-              <label role="menuitem" class="menu-file" id="addScan"><span class="page-thumb" aria-hidden="true">${ICON.camera}</span><span>דף מצולם</span><input type="file" accept="image/*" hidden></label>
-              <label role="menuitem" class="menu-file" id="addText"><span class="page-thumb" aria-hidden="true">${ICON.notes}</span><span>צילום לטקסט</span><input type="file" accept="image/*" hidden></label>
+              <label role="menuitem" class="menu-file" data-photo="page"><span class="page-thumb" aria-hidden="true">${ICON.camera}</span><span>צילום דף</span><input type="file" accept="image/*" capture="environment" hidden></label>
+              <label role="menuitem" class="menu-file" data-photo="page"><span class="page-thumb" aria-hidden="true">${ICON.images}</span><span>דף מתוך התמונות</span><input type="file" accept="image/*" hidden></label>
+              <label role="menuitem" class="menu-file" data-photo="text"><span class="page-thumb" aria-hidden="true">${ICON.notes}</span><span>צילום לטקסט</span><input type="file" accept="image/*" capture="environment" hidden></label>
+              <label role="menuitem" class="menu-file" data-photo="text"><span class="page-thumb" aria-hidden="true">${ICON.images}</span><span>טקסט מתוך תמונה</span><input type="file" accept="image/*" hidden></label>
             </div>
           </div>
           <button class="icon-btn full-btn" id="full"></button>
@@ -88,6 +92,7 @@ function lessonSheet(el, go, s, l, page, lessons) {
           </div>
         </div>
       </header>
+      <div id="recBox"></div>
       <div id="pageBody"></div>
       <footer class="sheet-foot">
         <button class="btn soft" id="boostLesson">${ICON.books}<span>תגבור ממקורות פתוחים</span></button>
@@ -204,9 +209,9 @@ function lessonSheet(el, go, s, l, page, lessons) {
   el.querySelector('#readAll').onclick = () => ctl.readAloud();
   el.querySelector('#addDraw').onclick = () => ctl.addDrawing();
   el.querySelectorAll('[data-add-paper]').forEach(b => b.onclick = () => ctl.addDrawing(b.dataset.addPaper));
-  // a photo page, or a photo read straight into text
-  [['#addScan', false], ['#addText', true]].forEach(([sel, toText]) => {
-    const input = el.querySelector(sel + ' input');
+  // a photo page, or a photo read straight into text; from the camera or the photos, the same either way
+  el.querySelectorAll('[data-photo]').forEach(item => {
+    const toText = item.dataset.photo === 'text', input = item.querySelector('input');
     input.onchange = async () => {
       const f = input.files[0];
       input.value = '';
@@ -216,6 +221,7 @@ function lessonSheet(el, go, s, l, page, lessons) {
     };
   });
   el.querySelector('#recNote').onclick = () => ctl.dictate();
+  const offRec = recording.mount(el.querySelector('#recBox'), l, { button: el.querySelector('#recLesson') });
   twoTap(el.querySelector('#delLesson'), 'בטוח? לוחצים שוב למחיקה', async () => {
     gone = true; clearTimeout(t); t = null;
     await db.deleteLesson(l.id);
@@ -241,7 +247,7 @@ function lessonSheet(el, go, s, l, page, lessons) {
     setDictContext(null);
     ctl.dispose();
     if (document.body.classList.contains('focus')) setFull(false);
-    offLeave(); offPen();
+    offLeave(); offPen(); offRec();
     if (t) { clearTimeout(t); write(); }
   };
 }

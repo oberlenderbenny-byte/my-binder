@@ -4,7 +4,7 @@
 //   subject.syllabus: [{ id, name, status: 'todo' | 'doing' | 'done' }]
 
 import * as db from '../core/db.js';
-import { ICON, esc, twoTap, record } from '../core/ui.js';
+import { ICON, esc, twoTap, record, photoButtons } from '../core/ui.js';
 import { importImage, rotate } from '../items/scan.js';
 import { readText } from '../core/ocr.js';
 
@@ -52,7 +52,7 @@ export function mount(el, s, lessons, { lang = 'he', onChange = () => {} } = {})
           </div>
           <div class="syl-acts">
             <button class="btn soft" id="sylAdd">${ICON.mic}<span>הוספת נושאים</span></button>
-            <label class="btn soft">${ICON.camera}<span>צילום הסילבוס</span><input type="file" accept="image/*" hidden data-syl-photo></label>
+            ${photoButtons('צילום הסילבוס', 'data-syl-photo')}
           </div>
         </header>
         ${n ? `<ol class="syl-list">${list().map(row).join('')}</ol>` : ''}
@@ -88,7 +88,7 @@ export function mount(el, s, lessons, { lang = 'he', onChange = () => {} } = {})
         </section>
       </div>
       <footer class="syl-foot">
-        <label class="btn soft">${ICON.camera}<span>צילום מחדש</span><input type="file" accept="image/*" hidden data-syl-photo></label>
+        ${photoButtons('צילום מחדש', 'data-syl-photo')}
         <button class="btn soft" id="sylCancel">ביטול</button>
         <span class="grow"></span>
         <button class="btn primary" id="sylTake" ${picked() ? '' : 'disabled'}>${takeLabel()}</button>
