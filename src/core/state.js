@@ -20,6 +20,8 @@ export const state = {
     parentEmail: '', friday: false, sentAt: null, backupNag: true,
     // an Apple Pencil was used on this iPad: from then on a resting palm never draws, on any page
     pencil: false,
+    // she closed the offer to put Owlik on the home screen (modules/install.js)
+    installHide: false,
   },
   profile: { name: '', nick: '', color: AVATAR_COLORS[0], photo: null, skipped: false, pin: null, look: null, accent: 'indigo' },
   setup: { answers: {}, idx: 0, done: {}, doneAt: {}, stuck: {}, t0: null },

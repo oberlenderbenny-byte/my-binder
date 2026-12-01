@@ -6,6 +6,8 @@ import { state, save } from '../core/state.js';
 import { ICON, esc, badge } from '../core/ui.js';
 import { sayAll, stopSpeaking } from '../core/speech.js';
 import * as reading from '../core/reading.js';
+import * as db from '../core/db.js';
+import * as install from './install.js';
 
 export const PAGES = [
   ['settings', ICON.speaker, 'שפות, קריאה וכתיבה'],
@@ -75,8 +77,9 @@ const SPACE_KEYS = ['tight', 'normal', 'wide'];
 
 let savedNow = false;
 
-export function render(main, { go }) {
+export async function render(main, { go }) {
   const P = state.prefs;
+  const hasNotebooks = (await db.all('subjects')).length > 0;
   // auto stays out of the draft until she picks a level, so the switch in the top bar isn't overridden
   const d = { level: P.level, size: P.size, space: P.space, en: P.en, voice: P.voice, pen: P.pen };
   const sizeAt = () => Math.max(0, reading.SIZES.indexOf(d.size));
@@ -88,6 +91,7 @@ export function render(main, { go }) {
 
   main.innerHTML = frame('settings', `
     ${head('שפות, רמת קריאה וכתיבה', 'התאימי את Owlik לאיך שהכי נוח לך לקרוא, לכתוב ולהקליט בכיתה ובבית.')}
+    ${install.card(hasNotebooks)}
 
     <article class="set-card">
       <h3>שפות הלימוד</h3>
@@ -159,5 +163,6 @@ export function render(main, { go }) {
     go('settings');
   };
   bindRead(main);
+  install.wire(main);
   show();
 }

@@ -297,3 +297,27 @@ body.focus .nb-row, body.focus .nb-sub { display: none !important; }
   position: absolute; top: -14px; inset-inline-end: 76px; padding: 2px 10px; border-radius: 999px;
   background: #F59E0B; color: #1F1300; font-size: 14px; font-weight: 700; white-space: nowrap;
 }
+
+/* ---------- putting Owlik on the home screen (modules/install.js) ---------- */
+.install-strip { --c: var(--accent); }
+#installCard { scroll-margin-top: calc(var(--bar-h, 72px) + 12px); }
+.install-guide { display: flex; flex-direction: column; gap: 16px; }
+.install-guide[hidden] { display: none; }
+.install-guide .set-note-warn { flex-wrap: wrap; align-items: center; }
+.install-guide .set-note-warn > span { flex: 1 1 260px; }
+.install-steps { display: flex; flex-direction: column; gap: 18px; margin: 0; padding-inline-start: 26px; }
+.install-steps li { display: flex; flex-direction: column; gap: 10px; font-size: 18px; line-height: 1.6; }
+.install-steps .ios-shot { max-width: 420px; }
+.ios-safari { justify-content: space-between; }
+.ios-url { flex: 1; padding: 6px 12px; border-radius: 10px; background: #E9E9EE; color: #3C3C43; font-size: 14px; text-align: center; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.ios-share { position: relative; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 10px; }
+.ios-share.mark, .ios-link.mark { outline: 4px solid #F59E0B; outline-offset: 0; background: #FFF8E6; }
+.ios-share .ios-tap { top: 44px; inset-inline-end: -8px; }
+.ios-page { min-height: 70px; }
+.ios-plus { font-style: normal; font-size: 22px; font-weight: 700; color: #3C3C43; }
+.ios-add { justify-content: space-between; }
+.ios-add b { flex: 1; text-align: center; font-size: 15px; white-space: nowrap; }
+.ios-link { position: relative; color: #007AFF; font-size: 16px; padding: 4px 8px; border-radius: 8px; }
+.ios-link .ios-tap { top: 34px; inset-inline-end: -6px; }
+.ios-ico.owl { display: grid; place-items: center; background: #0F172A; }
+.ios-ico.owl svg { width: 22px; height: 18px; }

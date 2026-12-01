@@ -15,6 +15,7 @@ import * as login from './modules/login.js';
 import * as settings from './modules/settings.js';
 import * as timetable from './modules/timetable.js';
 import * as demo from './modules/demo.js';
+import * as install from './modules/install.js';
 
 // the sample binder starts over on every open: its settings are written fresh before they are read
 if (DEMO) demo.resetState();
@@ -97,6 +98,7 @@ function shell(tab) {
         </div>
       </div>
     </div>
+    ${tab === 'binder' ? install.strip(DEMO) : ''}
     <section class="owl-panel" id="owlPanel" hidden>
       <div class="owl-head">${ICON.owl}<h2>טיפים מהינשוף</h2><button class="owl-close" id="owlClose" aria-label="סגירה">×</button></div>
       <div class="owl-tips" id="owlTips"></div>
@@ -177,6 +179,17 @@ window.addEventListener('save-failed', () => {
   box.querySelector('[data-close]').onclick = () => box.remove();
   document.body.appendChild(box);
 });
+// Chrome said Owlik can be installed (or it just was): the strip and the settings card follow
+install.onChange(() => {
+  const s = app.querySelector('.install-strip');
+  if (s && install.installed()) s.remove();
+  // only the card is redrawn, so choices she hasn't saved yet stay (the iPad guide never changes here)
+  const head = current() === 'settings' && app.querySelector('.set-page .set-head');
+  if (!head) return;
+  app.querySelector('#installCard')?.remove();
+  head.insertAdjacentHTML('afterend', install.card(false));
+  install.wire(app);
+});
 window.addEventListener('save-ok', () => document.getElementById('saveAlert')?.remove());
 // reading aloud found no Hebrew voice on this device: say so once, with where to get one
 window.addEventListener('no-hebrew-voice', () => {
@@ -229,6 +242,8 @@ app.addEventListener('click', e => {
     return;
   }
   if (!t.closest('.pop-menu') || t.closest('[role="menuitem"]')) closePops();
+  if (t.closest('[data-install]')) return install.start(go);
+  if (t.closest('[data-install-hide]')) { install.hide(); return t.closest('.install-strip').remove(); }
   const nav = t.closest('[data-go]');
   if (nav) return go(nav.dataset.go);
   const rec = t.closest('[data-record]');
