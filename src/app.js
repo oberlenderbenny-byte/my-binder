@@ -178,6 +178,21 @@ window.addEventListener('save-failed', () => {
   document.body.appendChild(box);
 });
 window.addEventListener('save-ok', () => document.getElementById('saveAlert')?.remove());
+// reading aloud found no Hebrew voice on this device: say so once, with where to get one
+window.addEventListener('no-hebrew-voice', () => {
+  if (document.getElementById('voiceAlert')) return;
+  const ua = navigator.userAgent, mac = /Macintosh/.test(ua) && navigator.maxTouchPoints < 2, android = /Android/.test(ua);
+  const how = mac ? 'במק: הגדרות המערכת ← נגישות ← תוכן מוקרא ← קול המערכת ← ניהול קולות ← עברית, ואחר כך לסגור ולפתוח מחדש את הדפדפן. בספארי ההקראה עובדת בדרך כלל בלי זה.'
+    : android ? 'באנדרואיד: הגדרות ← נגישות ← המרת טקסט לדיבור ← מנוע של Google ← התקנת נתוני קול ← עברית, ואחר כך לרענן את הדף.'
+    : 'באייפד: הגדרות ← נגישות ← תוכן מוקרא ← קולות ← עברית, להוריד את כרמית ולרענן את הדף.';
+  const box = document.createElement('div');
+  box.id = 'voiceAlert';
+  box.className = 'save-alert';
+  box.setAttribute('role', 'alert');
+  box.innerHTML = `<p><b>אין בדפדפן הזה קול עברי, ולכן אי אפשר להקריא.</b> ${how}</p><button class="icon-btn" data-close aria-label="סגירה">×</button>`;
+  box.querySelector('[data-close]').onclick = () => box.remove();
+  document.body.appendChild(box);
+});
 // back after a long break (the iPad was asleep through the break or the evening): look at the timetable again
 const AWAY = 20 * 60e3;
 let autoOpen = true, hiddenAt = 0;

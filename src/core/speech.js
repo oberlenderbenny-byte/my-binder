@@ -11,6 +11,12 @@ const loadVoices = () => { voices = synth ? synth.getVoices() : []; listeners.fo
 if (synth) { loadVoices(); synth.onvoiceschanged = loadVoices; }
 
 export const supported = () => !!synth;
+// Chrome hands out its voices a moment after the page opens: a tap before that waits for them, a little
+const ready = () => voices.length ? Promise.resolve() : new Promise(res => {
+  const t = setTimeout(res, 1500);
+  listeners.push(() => { clearTimeout(t); res(); });
+  loadVoices();
+});
 export const hasHebrew = () => voices.some(v => v.lang.toLowerCase().startsWith('he'));
 export const voicesLoaded = () => voices.length > 0;
 
@@ -80,6 +86,8 @@ export function speakQueue(items) {
   if (!items.length) return;
   const me = run;
   setReading(true);
+  // no voices yet (Chrome, just opened): wait for them, or Hebrew goes to the default English voice
+  if (!voicesLoaded()) { ready().then(() => { if (me === run) { synth.resume(); queue(items, me, true); } }); return; }
   // when idle, speak right inside the tap, which iPad needs for the first utterance
   if (!busy) { synth.resume(); queue(items, me, true); return; }
   timer = setTimeout(() => { if (me === run) { synth.resume(); queue(items, me, true); } }, 150);
@@ -104,6 +112,12 @@ function say(items, i, me) {
   const latin = (text.match(/[A-Za-z]/g) || []).length;
   const hebrew = (text.match(/[֐-׿]/g) || []).length;
   const lang = latin > hebrew ? 'en-US' : 'he-IL';
+  // without a Hebrew voice the browser reads Hebrew in English, which comes out as "dot, dot":
+  // say why instead, and how to get the voice
+  if (lang === 'he-IL' && voicesLoaded() && !hasHebrew()) {
+    stopSpeaking();
+    return window.dispatchEvent(new CustomEvent('no-hebrew-voice'));
+  }
   const u = new SpeechSynthesisUtterance(lang === 'he-IL' ? clean(text) : text);
   u.lang = lang;
   const v = pickVoice(lang); if (v) u.voice = v;
