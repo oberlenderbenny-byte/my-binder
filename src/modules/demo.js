@@ -480,7 +480,7 @@ export function resetState() {
   try {
     localStorage.setItem(KEY, JSON.stringify({
       prefs: { lastIn: today, lastBackup: Date.now() - 2 * DAY, backupNag: false, pencil: false },
-      profile: { name: 'נועה', nick: '', color: '#7C3AED', photo: null, skipped: true, pin: null, look: null, accent: 'indigo' },
+      profile: { name: 'נועה', nick: '', color: '#7C3AED', photo: null, skipped: true, pin: null, look: null, accent: 'indigo', as: 'f' },
       setup: { answers: {}, idx: 0, done: {}, doneAt: {}, stuck: {}, t0: null },
       timetable: { cells },
     }));

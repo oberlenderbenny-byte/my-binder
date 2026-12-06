@@ -6,7 +6,7 @@
   position: fixed; inset-inline-end: 16px; bottom: 16px; z-index: 60; width: 340px; max-width: calc(100vw - 32px);
   display: flex; flex-direction: column; gap: 10px; padding: 12px;
   border-radius: var(--r-xl); background: var(--surface-high); border: 1px solid var(--line-strong);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, .5);
+  box-shadow: 0 16px 40px rgb(0 0 0 / calc(.5 * var(--shade)));
 }
 .calc-head { display: flex; align-items: center; gap: 8px; cursor: grab; touch-action: none; padding: 0 4px; }
 .calc-head h2 { flex: 1; font-size: 19px; }
@@ -57,7 +57,7 @@
   position: sticky; top: var(--bar-h, 84px); z-index: 5;
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 6px; padding: 6px 10px; margin-bottom: 12px;
   border-radius: var(--r-md); background: var(--surface-low); border: 1px solid var(--line);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, .18);
+  box-shadow: 0 4px 12px rgb(0 0 0 / calc(.18 * var(--shade)));
 }
 #pageBody { container-type: inline-size; }
 body.focus .page-tools { top: 0; }
@@ -79,6 +79,26 @@ body.focus .sheet-head { position: static; }
 .tgroup.pens { gap: 8px; }
 .tgroup.pens + .tgroup, .tgroup + .tgroup.pens { border-inline-start: 0; padding-inline-start: 0; }
 .tsep { width: 1px; height: 26px; background: var(--line); margin-inline: 4px; }
+/* a pen carries its own colour and size: a short line under its name, in that colour and thickness */
+.pen-tool { gap: 0; }
+.pen-line { display: block; width: 26px; height: var(--thick, 3px); margin-top: 2px; border-radius: 999px; background: var(--ink); box-shadow: 0 0 0 1px var(--ink-ring); }
+.pen-tool[aria-pressed="true"] .pen-line { box-shadow: 0 0 0 1.5px var(--cta-ink); }
+/* the colour-and-size window: a section for each pen, the eraser last */
+.ink-menu { width: 360px; max-height: calc(100vh - var(--bar-h, 84px) - 96px); overflow-y: auto; gap: 10px; }
+.ink-close { width: 40px; height: 40px; font-size: 24px; }
+.ink-sec { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+.ink-sec h4 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; font-weight: 700; }
+.ink-sec h4 svg { width: 20px; height: 20px; color: var(--secondary); }
+.pen-sizes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pen-sizes button {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 56px; padding: 4px 2px; cursor: pointer;
+  border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit; font-size: 13px; font-weight: 600;
+}
+.pen-sizes button svg { width: 44px; height: 26px; }
+.pen-sizes button[aria-checked="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-soft-ink); }
+.pen-inks { display: flex; flex-wrap: wrap; gap: 12px; padding: 2px 4px 4px; }
+.page-tools .ink-menu .ink, .ink-menu .ink { width: 44px; height: 44px; border: 0; box-shadow: inset 0 0 0 1px var(--ink-ring); }
+.page-tools .ink-menu .ink[aria-checked="true"], .ink-menu .ink[aria-checked="true"] { box-shadow: 0 0 0 3px var(--surface-high), 0 0 0 5px var(--fg); }
 .ruler-pick { position: relative; }
 .tool[data-width] .wsample { height: 22px; }
 .tool[data-ruler], .tool[data-width], .tool[data-dict] { flex-direction: row; flex-wrap: wrap; justify-content: center; column-gap: 0; max-width: 112px; }
@@ -88,7 +108,7 @@ body.focus .sheet-head { position: static; }
   position: absolute; top: calc(100% + 6px); inset-inline-start: 0; z-index: 20; width: 300px;
   display: flex; flex-direction: column; gap: 12px; padding: 12px;
   border-radius: var(--r-lg); background: var(--surface-high); border: 1px solid var(--line);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, .4);
+  box-shadow: 0 12px 28px rgb(0 0 0 / calc(.4 * var(--shade)));
 }
 .ruler-menu-head { display: flex; align-items: center; justify-content: space-between; padding-inline: 4px; font-size: 16px; font-weight: 600; }
 .ruler-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -101,7 +121,7 @@ body.focus .sheet-head { position: static; }
 .ruler-grid button:hover { background: var(--surface-top); border-color: var(--line-strong); }
 .ruler-grid button[aria-checked="true"] { background: var(--accent-soft); border-color: var(--line-strong); color: var(--accent-soft-ink); }
 .page-tools .width, .page-tools .ink { width: 32px; height: 32px; }
-.page-tools .ink { border: 0; box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .18); transition: box-shadow var(--t-state), transform var(--t-state); }
+.page-tools .ink { border: 0; box-shadow: inset 0 0 0 1px var(--ink-ring); transition: box-shadow var(--t-state), transform var(--t-state); }
 /* the colour in use: a thin ring with a gap, like a swatch picker */
 .page-tools .ink[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--fg); transform: scale(.92); }
 .muted-sm { font-size: 13px; font-weight: 500; color: var(--muted); }
@@ -171,6 +191,8 @@ body.focus .sheet-head { position: static; }
   background-color: var(--paper); --rule: rgba(30, 41, 59, .24); --rule-soft: rgba(30, 41, 59, .13);
 }
 [data-paper-tint] .block-text { padding: 4px 12px; border-radius: var(--r-sm); }
+/* the white page of the light look: blue squares, as in a maths notebook */
+[data-paper-tint="white"] .draw-wrap, [data-paper-tint="white"] .block-text { --rule: rgba(29, 78, 216, .3); --rule-soft: rgba(29, 78, 216, .18); }
 [data-paper-tint] .block-text::placeholder { color: rgba(30, 41, 59, .5); }
 .read-wrap { position: relative; }
 .read-btn { font: 700 19px var(--display); }
@@ -178,7 +200,7 @@ body.focus .sheet-head { position: static; }
   position: absolute; top: calc(100% + 8px); inset-inline-end: 0; z-index: 30; width: 330px; max-width: calc(100vw - 32px);
   display: flex; flex-direction: column; gap: 14px; padding: 16px;
   background: var(--surface-top); border: 1px solid var(--line-strong); border-radius: var(--r-lg);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, .4);
+  box-shadow: 0 10px 28px rgb(0 0 0 / calc(.4 * var(--shade)));
 }
 .read-menu[hidden] { display: none; }
 /* in the pen's toolbar the "Aa" sits first, where typing was, and opens towards the page */
@@ -238,6 +260,48 @@ body.focus .sheet-head { position: static; }
 .page-thumb.paper-grid { background-image: linear-gradient(var(--line-strong) 1px, transparent 1px), linear-gradient(90deg, var(--line-strong) 1px, transparent 1px); background-size: 7px 7px; }
 .page-thumb.paper-lines { background-image: linear-gradient(transparent 7px, var(--line-strong) 7px, var(--line-strong) 8px); background-size: 100% 8px; }
 .full-btn svg { width: 24px; height: 24px; }
+
+/* ---------- "more tools": the drawer under the lesson header ---------- */
+.opt-home { display: contents; }
+.tools-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent-soft-ink); border-color: var(--accent); }
+.tool-drawer {
+  flex-basis: 100%; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px;
+  border-radius: var(--r-lg); background: var(--surface-low); border: 1px solid var(--line-strong);
+}
+.tool-drawer[hidden], .tool-suggest[hidden], .tool-tile[hidden] { display: none; }
+.tool-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.tool-drawer-head p { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 18px; }
+.tool-drawer-head p span { font-size: 16px; color: var(--muted); }
+.tool-drawer-head .icon-btn { font-size: 24px; flex: none; }
+.tool-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.tool-tile {
+  display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 8px;
+  border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line);
+}
+.tool-tile.on-bar { border-color: var(--accent); }
+.tile-tool { display: flex; justify-content: center; align-items: center; min-height: 50px; }
+/* a tool that waits here stands a little larger than on the bar, with room for its name */
+.tile-tool .tool { min-width: 64px; height: 56px; font-size: 15px; }
+.tool-tile.on-bar .tile-tool:empty::before { content: '✓'; font-size: 22px; color: var(--accent); }
+.tile-name { font-size: 15px; color: var(--soft); }
+.tile-tool .act { white-space: nowrap; }
+.tile-pin {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; padding: 0 10px; cursor: pointer;
+  border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface-high); color: var(--fg); font: inherit; font-size: 15px; font-weight: 600;
+}
+.tile-pin svg { width: 18px; height: 18px; }
+.tile-pin[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-soft-ink); border-color: var(--accent); }
+.tile-pin:disabled { opacity: .6; cursor: default; }
+/* a menu opened from a tile stays under its button but centres in the drawer, so it never leaves the screen */
+.tool-drawer { position: relative; }
+.tool-tile, .tool-tile .ruler-pick { position: static; }
+.tool-tile .ruler-menu { top: auto; margin-top: 6px; inset-inline: 50% auto; transform: translateX(50%); /* physical: centred in either direction */ }
+.tool-tile .read-menu { inset-inline: 0 auto; }
+.tool-suggest {
+  flex-basis: 100%; display: flex; align-items: center; flex-wrap: wrap; gap: 10px 12px; padding: 8px 14px;
+  border-radius: var(--r-lg); border-inline-start: 4px solid var(--accent); background: var(--accent-soft); color: var(--accent-soft-ink);
+}
+.tool-suggest .say { flex: 1; min-width: 220px; margin: 0; font-size: 18px; }
 .full-btn[aria-pressed="true"] { background: var(--accent); color: var(--on-accent, #fff); border-color: var(--accent); }
 
 /* where the page is wide enough, each tool shows its name beside its icon, in one calm row */
@@ -259,7 +323,7 @@ body.focus .sheet-head { position: static; }
   /* one width for every label ("0.5 מ״מ", "גדול מאוד"), so changing the size never moves the other tools */
   .page-tools .tool[data-width] { font-family: var(--mono); background: var(--surface); width: 114px; justify-content: space-between; }
   .page-tools .tool[data-width] .wname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .page-tools .ink { width: 24px; height: 24px; }
+  .page-tools .tgroup > .ink { width: 24px; height: 24px; }
   .page-tools .undo { border-inline-start: 1px solid var(--line); border-radius: 0; }
   .page-tools .redo { border-radius: 0; border-start-start-radius: var(--r-md); border-end-start-radius: var(--r-md); }
 }

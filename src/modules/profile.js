@@ -14,7 +14,11 @@ export function render(main, { go, pattern }) {
   const p = state.profile;
   const answered = visibleQs().filter(answerOf);
   // a draft until "שמירת השינויים"; the colour shows on the page right away
-  const d = { name: p.name, nick: p.nick, photo: p.photo, look: p.look || (p.photo ? 'photo' : 'letter'), accent: ACCENTS[p.accent] ? p.accent : 'indigo' };
+  const d = { name: p.name, nick: p.nick, photo: p.photo, look: p.look || (p.photo ? 'photo' : 'letter'), accent: ACCENTS[p.accent] ? p.accent : 'indigo', as: p.as === 'm' ? 'm' : 'f' };
+  // the words on this page that change with the choice of את or אתה
+  const G = as => as === 'm'
+    ? { nick: 'איך תרצה שאקרא לך? (כינוי, לא חובה)', pick: 'בחר תמונה או סמל', who: 'תלמיד ב־Owlik' }
+    : { nick: 'איך תרצי שאקרא לך? (כינוי, לא חובה)', pick: 'בחרי תמונה או סמל', who: 'תלמידה ב־Owlik' };
   const preview = () => {
     const was = { ...p };
     Object.assign(p, d);
@@ -24,22 +28,29 @@ export function render(main, { go, pattern }) {
   };
   const body = `
     ${first
-      ? `<div class="set-head"><div><h2>קודם כול, נכיר</h2><p class="set-sub">אפשר לכתוב, או ללחוץ על המיקרופון בתוך השדה ולהגיד את התשובה. הרמקול משמיע את מה שכתוב.</p></div></div>`
+      ? `<div class="set-head"><div><h2>קודם כול, נכיר</h2><p class="set-sub">אפשר לכתוב, או ללחוץ על המיקרופון בתוך השדה ולהגיד את התשובה. הרמקול משמיע את מה שכתוב.</p></div><button class="icon-btn say-round" data-read-page aria-label="הקראת ההסבר">${ICON.speaker}</button></div>`
       : head('השם, התמונה והצבע שלי', 'איך הקלסר של Owlik יקרא לך וייראה בכל יום.')}
     <article class="set-card">
       <h3>השם והתמונה שלי</h3>
       <div class="me-card">
-        <div class="me-preview"><div id="avatarPreview"></div><div><b id="namePreview"></b><span class="set-note">תלמידה ב־Owlik</span></div></div>
+        <div class="me-preview"><div id="avatarPreview"></div><div><b id="namePreview"></b><span class="set-note" id="whoNote"></span></div></div>
         <div class="me-fields">
           ${fieldHTML('name', 'איך קוראים לך?', d.name, { autocomplete: 'given-name' })}
-          ${fieldHTML('nick', 'איך תרצי שאקרא לך? (כינוי, לא חובה)', d.nick, { autocomplete: 'nickname' })}
+          ${fieldHTML('nick', G(d.as).nick, d.nick, { autocomplete: 'nickname' })}
+          <div class="field">
+            ${sayLine('איך לפנות אליך?', 'p', 'set-sub')}
+            <div class="set-opts two as-picks" role="radiogroup" aria-label="איך לפנות אליך">
+              <button class="set-opt" role="radio" data-as="f"><b>את</b><span class="set-note">בלשון נקבה</span><span class="pick-check" aria-hidden="true">${ICON.checkCircle}</span></button>
+              <button class="set-opt" role="radio" data-as="m"><b>אתה</b><span class="set-note">בלשון זכר</span><span class="pick-check" aria-hidden="true">${ICON.checkCircle}</span></button>
+            </div>
+          </div>
         </div>
       </div>
-      <p class="set-sub">בחרי תמונה או סמל</p>
+      <p class="set-sub" id="pickNote"></p>
       <div class="av-picks" role="radiogroup" aria-label="תמונה או סמל">
-        <button class="av-pick" role="radio" data-look="letter" aria-label="האות הראשונה של השם"><span class="avatar letter sm" id="letterPick"></span><span>האות שלי</span></button>
-        <button class="av-pick" role="radio" data-look="owl" aria-label="ינשוף"><span class="avatar owl-av sm">${ICON.logo}</span><span>ינשוף</span></button>
-        <label class="av-pick" role="radio" data-look="photo" tabindex="0"><span class="avatar sm" id="photoPick">${ICON.camera}</span><span id="photoName"></span><input type="file" id="photo" accept="image/*" hidden></label>
+        <button class="av-pick" role="radio" data-look="letter" aria-label="האות הראשונה של השם"><span class="avatar letter sm" id="letterPick"></span><span>האות שלי</span><span class="pick-check" aria-hidden="true">${ICON.checkCircle}</span></button>
+        <button class="av-pick" role="radio" data-look="owl" aria-label="ינשוף"><span class="avatar owl-av sm">${ICON.logo}</span><span>ינשוף</span><span class="pick-check" aria-hidden="true">${ICON.checkCircle}</span></button>
+        <label class="av-pick" role="radio" data-look="photo" tabindex="0"><span class="avatar sm" id="photoPick">${ICON.camera}</span><span id="photoName"></span><span class="pick-check" aria-hidden="true">${ICON.checkCircle}</span><input type="file" id="photo" accept="image/*" hidden></label>
       </div>
       <div class="crop-panel" id="cropPanel" hidden>
         ${sayLine('גוררים את התמונה באצבע עד שהפנים באמצע העיגול. הכפתורים מגדילים ומקטינים.', 'p', 'set-sub')}
@@ -58,10 +69,18 @@ export function render(main, { go, pattern }) {
       </div>
     </article>
     <article class="set-card">
+      <h3>איך Owlik נראית</h3>
+      <p class="set-sub">דף לבן ובהיר, או מסך כהה שנוח בערב. נשמר מיד.</p>
+      <div class="set-opts two" role="radiogroup" aria-label="מראה">
+        <button class="set-opt theme-pick" role="radio" data-theme-pick="light"><span class="theme-dot light" aria-hidden="true"></span><b>בהיר</b><span class="pick-check" aria-hidden="true">${ICON.checkCircle}</span></button>
+        <button class="set-opt theme-pick" role="radio" data-theme-pick="dark"><span class="theme-dot dark" aria-hidden="true"></span><b>כהה</b><span class="pick-check" aria-hidden="true">${ICON.checkCircle}</span></button>
+      </div>
+    </article>
+    <article class="set-card">
       <h3>הצבע של הקלסר שלי</h3>
       <p class="set-sub">הצבע הראשי לכפתורים ולמחברת הפעילה.</p>
       <div class="set-opts four" role="radiogroup" aria-label="בחירת צבע לקלסר">${Object.entries(ACCENTS).map(([k, name]) => `
-        <button class="set-opt accent-pick" role="radio" data-accent="${k}"><span class="accent-dot" data-swatch="${k}" aria-hidden="true"></span><b>${name}</b></button>`).join('')}
+        <button class="set-opt accent-pick" role="radio" data-accent="${k}"><span class="accent-dot" data-swatch="${k}" aria-hidden="true"></span><b>${name}</b><span class="pick-check" aria-hidden="true">${ICON.checkCircle}</span></button>`).join('')}
       </div>
     </article>
     <p class="privacy">הפרטים נשמרים רק במכשיר הזה, ולא נשלחים לשום מקום.</p>
@@ -104,13 +123,22 @@ export function render(main, { go, pattern }) {
     $('#photoPick').style.backgroundImage = d.photo ? `url('${d.photo}')` : '';
     $('#photoPick').innerHTML = d.photo ? '' : ICON.camera;
     $('#photoName').textContent = d.photo ? 'התמונה שלי' : 'תמונה שלי';
+    const w = G(d.as);
+    $('#whoNote').textContent = w.who;
+    $('#pickNote').textContent = w.pick;
+    $('label[for="nick"]').textContent = w.nick;
+    main.querySelectorAll('[data-as]').forEach(b => b.setAttribute('aria-checked', b.dataset.as === d.as));
     main.querySelectorAll('[data-look]').forEach(b => b.setAttribute('aria-checked', b.dataset.look === d.look));
     main.querySelectorAll('[data-accent]').forEach(b => b.setAttribute('aria-checked', b.dataset.accent === d.accent));
+    main.querySelectorAll('[data-theme-pick]').forEach(b => b.setAttribute('aria-checked', b.dataset.themePick === (state.prefs.theme === 'dark' ? 'dark' : 'light')));
     applyLook(d.accent);
   };
   ['name', 'nick'].forEach(id => $('#' + id).addEventListener('input', e => { d[id] = e.target.value; draw(); }));
   main.querySelectorAll('button[data-look]').forEach(b => b.onclick = () => { d.look = b.dataset.look; draw(); });
+  main.querySelectorAll('[data-as]').forEach(b => b.onclick = () => { d.as = b.dataset.as; draw(); });
   main.querySelectorAll('[data-accent]').forEach(b => b.onclick = () => { d.accent = b.dataset.accent; draw(); });
+  // the look is a setting of this iPad, not part of the draft: it changes and is kept at once
+  main.querySelectorAll('[data-theme-pick]').forEach(b => b.onclick = () => { state.prefs.theme = b.dataset.themePick; save(); draw(); });
   // a photo she already chose is picked again with a tap; a new one opens the photo picker
   const photoBtn = $('[data-look="photo"]');
   photoBtn.addEventListener('click', e => { if (d.photo && e.target.id !== 'photo' && d.look !== 'photo') { e.preventDefault(); d.look = 'photo'; draw(); } });

@@ -77,3 +77,19 @@ test('a full iPad is reported instead of failing quietly', async () => {
   removeEventListener('save-failed', on);
   assert.equal(told, 1);
 });
+
+test('the look, the pinned tools and each pen\'s colour come back after a restart', async () => {
+  const saved = { theme: 'dark', tools: { pinned: ['ruler'], use: {}, asked: [] }, ink: { marker: { c: '#34D399', wi: 3 } } };
+  localStorage.setItem('lomda-v1', JSON.stringify({ prefs: saved }));
+  const { state, load } = await fresh();
+  load();
+  assert.equal(state.prefs.theme, 'dark');
+  assert.deepEqual(state.prefs.tools.pinned, ['ruler']);
+  assert.deepEqual(state.prefs.ink.marker, { c: '#34D399', wi: 3 });
+});
+
+test('a first run is light', async () => {
+  const { state, load } = await fresh();
+  load();
+  assert.equal(state.prefs.theme, 'light');
+});

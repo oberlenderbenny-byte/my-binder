@@ -16,6 +16,7 @@ import { editNotebooks } from './binder/edit.js';
 import { addSubject } from './binder/add.js';
 import { syllabusPage, contentsTab } from './binder/contents.js';
 import { lessonsTab } from './binder/lesson.js';
+import { pickPage, waiting } from './binder/newpage.js';
 
 const SUBTABS = [
   ['contents', ICON.contents, 'כל המחברת'],
@@ -181,9 +182,17 @@ async function notebookDesk(desk, go, s, lessons, tab, lessonId, subjects) {
 
   desk.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => go(`subject/${s.id}/${b.dataset.tab}`));
   const nl = desk.querySelector('#newLesson');
-  if (nl) nl.onclick = async () => go('lesson/' + (await newLesson(s, lessons)).id);
+  // a new lesson starts on the page she picks in the window: paper of any kind, or a photo
+  const startLesson = async () => {
+    const pick = await pickPage(s);
+    if (!pick) return;
+    const l = await newLesson(s, lessons);
+    waiting.set(l.id, pick);
+    go('lesson/' + l.id);
+  };
+  if (nl) nl.onclick = startLesson;
   const tl = desk.querySelector('#todayLesson');
-  if (tl) tl.onclick = async () => go('lesson/' + (await newLesson(s, lessons)).id);
+  if (tl) tl.onclick = startLesson;
   const cs = desk.querySelector('#closeStrip');
   if (cs) cs.onclick = () => { byTable = null; desk.querySelector('.table-strip').remove(); };
 

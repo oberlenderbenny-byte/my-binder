@@ -8,6 +8,7 @@ import * as db from '../core/db.js';
 import { state, save } from '../core/state.js';
 import { ICON, twoTap } from '../core/ui.js';
 import { frame, head, bindRead } from './settings.js';
+import { cheer } from '../core/cheer.js';
 
 const APP = 'my-binder', STORES = ['subjects', 'lessons', 'items'];
 const fmt = t => new Date(t).toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric' });
@@ -129,6 +130,7 @@ export async function render(main, { go }) {
     const file = new File([text], name, { type: 'application/json' });
     const done = () => {
       state.prefs.lastBackup = d.savedAt; save();
+      cheer('backup');
       msg.textContent = `נשמר: ${counts(d)} (${mb(text.length)})`;
       main.querySelector('#backupStatus').textContent = `נשמר ב-${fmt(d.savedAt)} · ${counts(d)}`;
     };

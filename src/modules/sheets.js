@@ -9,6 +9,7 @@
 import * as db from '../core/db.js';
 import { ICON, esc, sayLine, record, listen, oneAtATime, photoButtons } from '../core/ui.js';
 import { speakQueue } from '../core/speech.js';
+import { cheer } from '../core/cheer.js';
 import { setTips } from '../core/owl.js';
 import { importImage } from '../items/scan.js';
 import { readText } from '../core/ocr.js';
@@ -196,6 +197,8 @@ export async function view(desk, go, s, id, { subjIco, lang }) {
       sh.questions.push(q); persist(); render();
       $('#q-' + q.id).focus();
     };
+    // how many questions have an answer, typed, written with the pen or dictated
+    const praise = () => cheer('sheet', { answered: sh.questions.filter(q => (q.a || '').trim()).length, of: sh.questions.length });
     const finish = async () => {
       sh.status = 'saved'; sh.updatedAt = Date.now();
       clearTimeout(t); t = null;
@@ -204,12 +207,12 @@ export async function view(desk, go, s, id, { subjIco, lang }) {
     if ($('#prev')) $('#prev').onclick = () => { sh.at--; persist(); render(); };
     if ($('#next')) $('#next').onclick = async () => {
       if (sh.at < sh.questions.length - 1) { sh.at++; persist(); return render(); }
-      await finish(); go(`subject/${s.id}/${KIND[sh.kind].tab}`);
+      await finish(); go(`subject/${s.id}/${KIND[sh.kind].tab}`); praise();
     };
     if ($('#saveSheet')) $('#saveSheet').onclick = async () => {
       await finish();
       $('#saveSheet').innerHTML = `${ICON.checkCircle}<span>נשמר במחברת</span>`;
-      speakQueue([{ text: 'התרגיל נשמר במחברת.', el: null }]);
+      praise();
     };
     if ($('#boostSheet')) $('#boostSheet').onclick = () => openBoost(s, from ? topicOfLesson(s, from) : (sh.title.split('–').pop().trim() || s.name), go);
     if ($('#delSheet')) {

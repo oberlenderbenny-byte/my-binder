@@ -12,7 +12,8 @@ export const SPACES = {
   normal: { name: 'רגיל', ls: '0', ws: '0', lh: 1.7, rows: 2 },
   wide: { name: 'מרווח', ls: '.06em', ws: '.22em', lh: 2, rows: 3 },
 };
-// the dark page of the app, or a soft light paper; on light paper the pens write in their dark twins
+// the app's own page (white in the light look, dark in the dark one), or a soft light paper; on any
+// light paper the pens write in their dark twins
 export const TINTS = {
   none: { name: 'כהה' },
   cream: { name: 'שמנת', bg: '#FBF3E0' },
@@ -24,7 +25,10 @@ export const TINTS = {
 export const DEFAULT = { size: 1, space: 'normal', tint: 'none' };
 
 export const readOf = subject => ({ ...DEFAULT, size: state.prefs.size, space: state.prefs.space, ...(subject && subject.read) });
-export const isLight = r => r.tint !== 'none' && !!TINTS[r.tint];
+const lightLook = () => state.prefs.theme !== 'dark';
+const paperOf = r => TINTS[r.tint]?.bg || (lightLook() ? '#FFFFFF' : null);
+export const isLight = r => !!paperOf(r);
+const tintName = (k, v) => k === 'none' && lightLook() ? 'לבן' : v.name;
 
 export function apply(el, r) {
   const sp = SPACES[r.space] || SPACES.normal;
@@ -33,7 +37,7 @@ export function apply(el, r) {
   el.style.setProperty('--ws', sp.ws);
   el.style.setProperty('--lh', sp.lh);
   el.style.setProperty('--rows', sp.rows);
-  if (isLight(r)) { el.dataset.paperTint = r.tint; el.style.setProperty('--paper', TINTS[r.tint].bg); }
+  if (isLight(r)) { el.dataset.paperTint = TINTS[r.tint]?.bg ? r.tint : 'white'; el.style.setProperty('--paper', paperOf(r)); }
   else { delete el.dataset.paperTint; el.style.removeProperty('--paper'); }
 }
 
@@ -61,7 +65,7 @@ export function picker(r, who) {
         <div class="read-row">
           <span class="read-label">צבע הדף</span>
           <div class="read-tints" role="radiogroup" aria-label="צבע הדף">
-            ${Object.entries(TINTS).map(([k, v]) => `<button class="tint" role="radio" data-tint="${k}" aria-checked="${r.tint === k}" style="--sw:${v.bg || 'var(--surface)'}"><span></span>${v.name}</button>`).join('')}
+            ${Object.entries(TINTS).map(([k, v]) => `<button class="tint" role="radio" data-tint="${k}" aria-checked="${r.tint === k}" style="--sw:${v.bg || 'var(--surface)'}"><span></span>${tintName(k, v)}</button>`).join('')}
           </div>
         </div>
         <p class="muted-sm">נשמר למחברת ${esc(who)}</p>

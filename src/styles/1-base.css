@@ -2,8 +2,10 @@
    The files load in their numbered order (index.html), which the cascade depends on. */
 
 /* Layout: one calm column under a quiet top bar and tabs; every text block can be tapped to hear it, marked like a highlighter while it plays */
-/* Design system "הקלסר": deep midnight surfaces, indigo for what's active. Dark only, like the spec.
-   Text stays large (20px body, 1.7 line height) for dyslexia, above the spec's 14-16px. */
+/* Design system "הקלסר": two looks. The light one (the default) is a white page on a soft blue, blue
+   for what's active and a bold orange for the few buttons that move her forward; the dark one is deep
+   midnight with indigo. Text stays large (20px body, 1.7 line height) for dyslexia.
+   These are the dark values; the light ones follow and win when <html data-theme="light">. */
 :root {
   --bg: #10131E;            /* surface */
   --surface-low: #181B26;
@@ -38,8 +40,51 @@
   --display: "Wix Madefor Display", "Heebo", "Arial Hebrew", sans-serif;
   --body: "Heebo", "Arial Hebrew", "Noto Sans Hebrew", system-ui, sans-serif;
   --mono: "Source Code Pro", ui-monospace, monospace;
+  --shade: 1;               /* how deep the shadows are */
+  --ink-ring: rgba(255, 255, 255, .18);  /* the ring round a pen colour */
   color-scheme: dark;
 }
+:root[data-theme="light"] {
+  --bg: #EEF4FF;
+  --surface-low: #F7FAFF;
+  --surface: #FFFFFF;
+  --surface-high: #F2F7FF;
+  --surface-top: #E6F0FF;
+  --fg: #0F172A;
+  --muted: #475569;
+  --soft: #334155;
+  --accent: #2563EB;
+  --accent-ink: #FFFFFF;
+  --accent-soft: #DBEAFE;
+  --accent-soft-ink: #1E3A8A;
+  --secondary: #1D4ED8;
+  --oi-line: #2563EB;
+  --oi-acc: #1E40AF;
+  --oi-wash: rgba(37, 99, 235, 0.14);
+  --oi-hole: #FFFFFF;
+  --cta: #1D4ED8;            /* the buttons that move her forward: a deeper blue than the rest */
+  --cta-hi: #1E40AF;
+  --cta-ink: #FFFFFF;
+  --mark: #FDE68A;
+  --mark-ink: #1F2937;
+  --line: #C7DAFA;
+  --line-strong: #A3BEEB;
+  --ok: #047857; --ok-ink: #FFFFFF; --ok-soft: #D1FAE5;
+  --warn: #B45309; --warn-ink: #FFFFFF;
+  --must: #E11D48;
+  --shade: .3;
+  --ink-ring: rgba(15, 27, 61, .3);
+  color-scheme: light;
+}
+/* the logo: the same line owl, deep blue lines with light blue round the eyes on the white page */
+:root[data-theme="light"] { --logo-line: #1D4ED8; --logo-arc: #60A5FA; }
+:root[data-theme="light"] .logo .glint { fill: #FFFFFF; }
+:root[data-theme="light"] .login-logo, :root[data-theme="light"] .add-logo { background: #FFFFFF; border-color: var(--line-strong); }
+:root[data-theme="light"] .login-word { color: #1D4ED8; }
+:root[data-theme="light"] .sheet, :root[data-theme="light"] .set-card, :root[data-theme="light"] .set-head { border: 1.5px solid #C2D7FA; box-shadow: 0 2px 10px rgba(30, 64, 175, .06); }
+:root[data-theme="light"] .badge.warn { background: #FEF3C7; color: #92400E; box-shadow: inset 0 0 0 1px #F59E0B; }
+:root[data-theme="light"] .badge.ok { background: #D1FAE5; color: #065F46; box-shadow: inset 0 0 0 1px #10B981; }
+:root[data-theme="light"] .oi-badge { background: linear-gradient(145deg, #DBE7FE, #FFFFFF); border-color: var(--line-strong); }
 
 body {
   background: var(--bg);
@@ -95,6 +140,9 @@ button { font: inherit; color: inherit; }
   display: grid; place-items: center; cursor: pointer;
 }
 .owl svg { width: 28px; height: 28px; }
+/* the advisor owl's picture fills its round button: one ring only, the button's own */
+.owl:has(.owl-pic) { padding: 0; overflow: hidden; border: 2px solid var(--line-strong); }
+.owl-pic { border-radius: 50%; object-fit: cover; background: #FFFFFF; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .owl[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
 .owl.has-news { border-color: rgba(251, 191, 36, .7); }
 .owl-panel {
@@ -268,7 +316,7 @@ ol.howto li .line::before {
 .me-menu {
   position: absolute; top: calc(100% + 8px); inset-inline-start: 0; z-index: 30; width: 320px;
   display: flex; flex-direction: column; gap: 4px; padding: 8px;
-  border-radius: var(--r-lg); background: var(--surface-high); border: 1px solid var(--line-strong); box-shadow: 0 12px 28px rgba(0, 0, 0, .4);
+  border-radius: var(--r-lg); background: var(--surface-high); border: 1px solid var(--line-strong); box-shadow: 0 12px 28px rgb(0 0 0 / calc(.4 * var(--shade)));
 }
 .me-menu-head { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px 10px; border-bottom: 1px solid var(--line); margin-bottom: 4px; font-size: 15px; color: var(--soft); }
 .me-menu button {
@@ -308,7 +356,7 @@ ol.howto li .line::before {
 }
 .swatch { display: grid; place-items: center; }
 .swatch[aria-pressed="true"] { box-shadow: 0 0 0 3px var(--surface), 0 0 0 6px var(--fg); }
-.swatch[aria-pressed="true"]::after { content: ""; width: 14px; height: 8px; border: solid #FFFFFF; border-width: 0 0 3px 3px; transform: rotate(-45deg) translate(1px,-2px); filter: drop-shadow(0 0 1px rgba(0,0,0,.6)); }
+.swatch[aria-pressed="true"]::after { content: ""; width: 14px; height: 8px; border: solid #FFFFFF; border-width: 0 0 3px 3px; transform: rotate(-45deg) translate(1px,-2px); filter: drop-shadow(0 0 1px rgb(0 0 0 / calc(.6 * var(--shade)))); }
 .file-row { display: flex; flex-wrap: wrap; gap: 10px; }
 .file-row .btn { min-height: 48px; padding: 0 18px; font-size: 18px; }
 .field { display: flex; flex-direction: column; gap: 8px; }

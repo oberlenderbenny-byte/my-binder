@@ -25,7 +25,7 @@ export const PAPERS = [['lines', 'שורות'], ['grid', 'משובץ'], ['plain'
 export const paperName = p => (PAPERS.find(x => x[0] === p) || PAPERS[2])[1];
 const INKS = ['#C1C1FF', '#F1F5F9', '#FBBF24', '#34D399', '#FB7185'];
 // the same inks on white paper (a scanned page): light colours would vanish there, so each has a dark twin
-const ON_WHITE = { '#C1C1FF': '#4338CA', '#F1F5F9': '#111827', '#FBBF24': '#B45309', '#34D399': '#047857', '#FB7185': '#DC2626' };
+const ON_WHITE = { '#C1C1FF': '#1D4ED8', '#F1F5F9': '#0F172A', '#FBBF24': '#EA580C', '#34D399': '#059669', '#FB7185': '#DC2626' };
 const TOOLS = {
   type: ['הקלדה', '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h0M10 10h0M14 10h0M18 10h0M7 14h10"/>'],
   pencil: ['עיפרון', '<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/>'],
@@ -51,6 +51,8 @@ const SHAPES = {
   ellipse: ['אליפסה', '<ellipse cx="32" cy="20" rx="24" ry="13"/>'],
   poly: ['מצולע', '<path d="M24 6h16l8 14-8 14H24l-8-14z"/>'],
 };
+// the colour-and-size button: a palette with a brush line under it
+const PALETTE = '<path d="M12 3a9 9 0 0 0 0 18c1.2 0 2-.8 2-1.8 0-.5-.2-.9-.5-1.2-.3-.3-.5-.7-.5-1.2 0-1 .8-1.8 1.8-1.8H17a4 4 0 0 0 4-4c0-4.4-4-8-9-8z"/><circle cx="7.5" cy="11" r="1.2"/><circle cx="10" cy="7" r="1.2"/><circle cx="14.5" cy="7" r="1.2"/>';
 const SHAPES_ICON = '<rect x="3" y="11" width="9" height="9" rx="1"/><circle cx="16.5" cy="7.5" r="4.5"/><path d="M15 20l3.5-6 3.5 6z"/>';
 const POLY = { 5: 'מחומש', 6: 'משושה', 7: 'משובע', 8: 'מתומן' };
 const EVEN = ['square', 'circle', 'poly'];  // as wide as they are tall
@@ -62,7 +64,7 @@ const SETS = {
 // drawn a little bolder than true size so the thin ones still read on the screen
 const LEADS = ['0.3', '0.5', '0.7', '0.9'];
 const WIDTHS = { pencil: LEADS.map(mm => +(mm * 1.4 / 210).toFixed(4)), marker: [0.015, 0.022, 0.03, 0.04], eraser: [0.012, 0.025, 0.045, 0.07] };
-const widthOf = tool => WIDTHS[tool]?.[pen.wi] ?? WIDTHS.pencil[pen.wi];
+const widthOf = tool => WIDTHS[sizeOf(tool)][kit(sizeOf(tool)).wi];
 const HINTS = {
   type: 'מקלידים או מכתיבים על הדף. עט של אייפד כותב גם במצב הזה.',
   pencil: 'כותבים ומשרטטים חופשי.',
@@ -83,8 +85,26 @@ const widthSvg = i => `<svg class="wsample" viewBox="0 0 64 40" aria-hidden="tru
 const LEVELS = { marker: ['דק', 'בינוני', 'עבה', 'עבה מאוד'], eraser: ['קטן', 'בינוני', 'גדול', 'גדול מאוד'] };
 const rulerSvg = d => `<svg viewBox="0 0 64 40" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 
-// one pen for the lesson, one undo list across its pages
-const pen = { tool: 'type', ruler: 'ruler', shape: 'rect', c: INKS[0], wi: 1 };
+// the colours' names, for VoiceOver; on white paper some come out darker and are called by that
+const INK_NAMES = { '#C1C1FF': 'כחול', '#F1F5F9': 'לבן', '#FBBF24': 'צהוב', '#34D399': 'ירוק', '#FB7185': 'ורוד' };
+const DARK_NAMES = { '#F1F5F9': 'שחור', '#FBBF24': 'כתום', '#FB7185': 'אדום' };
+const inkName = (t, c) => (onWhite && t !== 'marker' && DARK_NAMES[c]) || INK_NAMES[c];
+// the marker's own colours: highlighter shades, light enough to read the writing through
+const MARKS = ['#FBBF24', '#34D399', '#FB7185', '#C1C1FF'];
+// each pen keeps its own colour and size, remembered on this iPad: the pencil writes blue and the marker
+// marks yellow until she changes them. The rulers, the compass and the shapes draw with the pencil's.
+const KIT = { pencil: { c: INKS[0], wi: 1 }, marker: { c: MARKS[0], wi: 1 }, eraser: { wi: 1 } };
+const kit = id => { const k = state.prefs.ink ||= {}; return k[id] ||= { ...KIT[id] }; };
+const inkOf = tool => tool === 'marker' ? 'marker' : 'pencil';
+const sizeOf = tool => tool === 'marker' || tool === 'eraser' ? tool : 'pencil';
+// one pen for the lesson, one undo list across its pages; pen.c and pen.wi are the tool in hand's
+const pen = {
+  tool: 'type', ruler: 'ruler', shape: 'rect',
+  get c() { return kit(inkOf(this.tool)).c; },
+  set c(v) { kit(inkOf(this.tool)).c = v; saveState(); },
+  get wi() { return kit(sizeOf(this.tool)).wi; },
+  set wi(v) { kit(sizeOf(this.tool)).wi = v; saveState(); },
+};
 const sheets = new Set();
 const history = [], redos = [];  // each step: { b, undo, redo }, b being the page it changed
 const redrawers = new Map();  // page → its current redraw, so undo still works after the page is redrawn
@@ -143,45 +163,54 @@ const DICT_ICONS = {
 export const toolbarHTML = (subjectPaper, { lang = 'he' } = {}) => {
   const set = SETS[subjectPaper] || SETS.lines;
   const btn = t => `<button class="tool" data-tool="${t}" title="${TOOLS[t][0]}">${t === 'type' ? ICON.typing : toolSvg(TOOLS[t][1])}<span>${TOOLS[t][0]}</span></button>`;
+  // the pencil and the marker: a tap takes them, and a short line under the name, in the pen's colour
+  // and thickness, shows how it will write. The eraser has no colour, so no line.
+  const writeBtn = t => ['pencil', 'marker'].includes(t)
+    ? `<button class="tool pen-tool" data-tool="${t}">${toolSvg(TOOLS[t][1])}<span>${TOOLS[t][0]}</span><i class="pen-line" aria-hidden="true"></i></button>`
+    : t === 'eraser' ? `<button class="tool pen-tool" data-tool="eraser">${toolSvg(TOOLS[t][1])}<span>${TOOLS[t][0]}</span></button>` : btn(t);
+  // at the end of the pens, one window sets them all: the pencil's and the marker's colour and
+  // thickness, and how big the eraser is. A choice there also puts that pen in her hand.
+  const section = (t, title) => `
+        <section class="ink-sec">
+          <h4>${toolSvg(TOOLS[t][1])}<span>${title}</span></h4>
+          ${t === 'eraser' ? '' : `<div class="pen-inks" role="group" aria-label="צבע ה${TOOLS[t][0]}">${(t === 'marker' ? MARKS : INKS).map(c => `<button class="ink" role="menuitemradio" data-ink-of="${t}" data-ink="${c}" style="--ink:${c}" aria-label="${INK_NAMES[c]}"></button>`).join('')}</div>`}
+          <div class="pen-sizes" role="group" aria-label="${t === 'eraser' ? 'גודל המחק' : 'עובי ה' + TOOLS[t][0]}">${[0, 1, 2, 3].map(i => `<button role="menuitemradio" data-wi-of="${t}" data-wi="${i}">${widthSvg(i)}<span></span></button>`).join('')}</div>
+        </section>`;
+  const inkPick = `<div class="ruler-pick ink-pick">
+      <button class="tool ink-btn" data-inks aria-haspopup="menu" aria-expanded="false">${toolSvg(PALETTE)}<span>צבע ועובי</span>${CARET}</button>
+      <div class="ruler-menu ink-menu" role="menu" aria-label="צבע ועובי לעיפרון, למרקר ולמחק" hidden>
+        <div class="ruler-menu-head"><span>צבע ועובי</span><button class="icon-btn ink-close" data-inks-close aria-label="סגירה">×</button></div>
+        ${section('pencil', 'עיפרון')}${section('marker', 'מרקר')}${section('eraser', 'גודל המחק')}
+      </div>
+    </div>`;
   const many = set.rulers.length > 1;
   return `
     <div class="page-tools" role="toolbar" aria-label="כלי כתיבה">
-      <div class="tgroup"><span class="look-slot" data-look-slot></span>${set.write.filter(x => x !== 'type').map(btn).join('')}</div>
-      <div class="tgroup pens">
-        <div class="ruler-pick width-pick">
-          <button class="tool" data-width aria-haspopup="menu" aria-expanded="false">${widthSvg(1)}<span class="wname"></span>${CARET}</button>
-          <div class="ruler-menu" role="menu" aria-label="בחירת עובי" hidden>
-            <div class="ruler-menu-head"><span class="whead"></span></div>
-            <div class="ruler-grid">${[0, 1, 2, 3].map(i => `<button role="menuitemradio" data-wi="${i}">${widthSvg(i)}<span></span></button>`).join('')}</div>
-          </div>
-        </div>
-        <span class="tsep"></span>
-        ${INKS.map(c => `<button class="ink" data-ink="${c}" style="--ink:${c}" aria-label="צבע"></button>`).join('')}
-      </div>
+      <div class="tgroup"><span class="look-slot opt-home" data-look-slot data-opt-home="look"></span>${set.write.filter(x => x !== 'type').map(writeBtn).join('')}${inkPick}</div>
       <div class="tgroup">
-        <div class="ruler-pick">
+        <span class="opt-home" data-opt-home="dict"><div class="ruler-pick">
           <button class="tool" data-dict data-default="${lang}" aria-haspopup="menu" aria-expanded="false">${ICON.dict}<span class="dname"></span>${CARET}</button>
           <div class="ruler-menu" role="menu" aria-label="בחירת מילון" hidden>
             <div class="ruler-menu-head"><span>מילון</span><span class="muted-sm">לחיצה ארוכה</span></div>
             <div class="ruler-grid">${Object.keys(DICTS).map(d => `<button role="menuitemradio" data-dpick="${d}">${rulerSvg(DICT_ICONS[d])}<span>${DICTS[d]}</span></button>`).join('')}</div>
           </div>
-        </div>
-        ${set.calc ? `<button class="tool calc-btn" data-calc title="מחשבון">${ICON.calc}<span>מחשבון</span></button>` : ''}
-        <div class="ruler-pick">
+        </div></span>
+        ${set.calc ? `<span class="opt-home" data-opt-home="calc"><button class="tool calc-btn" data-calc title="מחשבון">${ICON.calc}<span>מחשבון</span></button></span>` : ''}
+        <span class="opt-home" data-opt-home="ruler"><div class="ruler-pick">
           <button class="tool" data-ruler ${many ? 'aria-haspopup="menu" aria-expanded="false"' : ''}>${toolSvg('<rect x="2" y="8" width="20" height="8" rx="1"/><path d="M6 8v3M10 8v4M14 8v3M18 8v4"/>')}<span class="rname"></span>${many ? CARET : ''}</button>
           ${many ? `<div class="ruler-menu" role="menu" aria-label="בחירת סוג סרגל" hidden>
             <div class="ruler-menu-head"><span>כלי מדידה ושרטוט</span><span class="muted-sm">לחיצה ארוכה</span></div>
             <div class="ruler-grid">${set.rulers.map(r => `<button role="menuitemradio" data-pick="${r}">${rulerSvg(RULERS[r][1])}<span>${RULERS[r][0]}</span></button>`).join('')}</div>
           </div>` : ''}
-        </div>
-        ${set.shapes ? `<div class="ruler-pick shape-pick">
+        </div></span>
+        ${set.shapes ? `<span class="opt-home" data-opt-home="shapes"><div class="ruler-pick shape-pick">
           <button class="tool" data-shapes aria-haspopup="menu" aria-expanded="false"><span class="sico"></span><span class="sname"></span>${CARET}</button>
           <div class="ruler-menu" role="menu" aria-label="בחירת צורה" hidden>
             <div class="ruler-menu-head"><span>צורות</span><span class="muted-sm">לחיצה ארוכה</span></div>
             <div class="ruler-grid">${Object.entries(SHAPES).map(([k, v]) => `<button role="menuitemradio" data-shape="${k}">${rulerSvg(v[1])}<span>${v[0]}</span></button>`).join('')}</div>
           </div>
-        </div>` : ''}
-        ${set.extra.map(btn).join('')}
+        </div></span>` : ''}
+        ${set.extra.map(t => `<span class="opt-home" data-opt-home="${t}">${btn(t)}</span>`).join('')}
         <button class="tool undo" data-undo title="ביטול">${ICON.undo}<span>ביטול</span></button>
         <button class="tool redo" data-redo title="ביצוע שוב">${ICON.undo}<span>ביצוע שוב</span></button>
       </div>
@@ -190,36 +219,50 @@ export const toolbarHTML = (subjectPaper, { lang = 'he' } = {}) => {
 const isRuler = t => t in RULERS;
 function markToolbar() {
   if (!toolbar) return;  // may still be off-screen: the page is built before it's swapped in
-  toolbar.querySelectorAll('[data-tool]').forEach(x => x.setAttribute('aria-pressed', x.dataset.tool === pen.tool));
-  // the pencil (and the rulers, which draw with it) shows its lead sizes; the marker and eraser just get thicker
-  const leads = !['marker', 'eraser'].includes(pen.tool);
-  const name = i => leads ? LEADS[i] + ' מ״מ' : LEVELS[pen.tool][i];
-  // on screen the sample line grows with the real width, kept between thin and bold
-  const sample = i => Math.max(1.5, Math.min(14, WIDTHS[leads ? 'pencil' : pen.tool][i] * (leads ? 1000 : 300)));
-  toolbar.querySelectorAll('[data-wi]').forEach(x => {
-    const i = +x.dataset.wi;
-    x.setAttribute('aria-checked', i === pen.wi);
-    x.querySelector('span').textContent = name(i);
-    x.querySelector('path').setAttribute('stroke-width', sample(i));
-  });
-  const wb = toolbar.querySelector('[data-width]');
-  wb.querySelector('.wname').textContent = name(pen.wi);
-  wb.querySelector('path').setAttribute('stroke-width', sample(pen.wi));
-  wb.setAttribute('aria-label', 'עובי: ' + name(pen.wi));
-  toolbar.querySelector('.whead').textContent = { marker: 'עובי המרקר', eraser: 'גודל המחק' }[pen.tool] || 'עובי העיפרון';
-  toolbar.querySelectorAll('[data-ink]').forEach(x => {
-    x.setAttribute('aria-pressed', x.dataset.ink === pen.c && pen.tool !== 'eraser');
-    x.style.setProperty('--ink', onWhite && pen.tool !== 'marker' ? ON_WHITE[x.dataset.ink] : x.dataset.ink);
-  });
-  toolbar.querySelectorAll('[data-pick]').forEach(x => x.setAttribute('aria-checked', x.dataset.pick === pen.ruler));
-  toolbar.querySelectorAll('[data-dpick]').forEach(x => x.setAttribute('aria-checked', x.dataset.dpick === dictMode()));
-  const db = toolbar.querySelector('[data-dict]');
-  db.querySelector('.dname').textContent = dictMode() === 'he' ? 'מילון' : 'עברי–אנגלי';
-  db.setAttribute('aria-label', 'מילון ' + DICTS[dictMode()]);
-  const rb = toolbar.querySelector('[data-ruler]');
-  rb.setAttribute('aria-pressed', isRuler(pen.tool));
-  rb.querySelector('.rname').textContent = { ruler: 'סרגל', rtri: 'ישר זווית' }[pen.ruler] || RULERS[pen.ruler][0];
-  const sb = toolbar.querySelector('[data-shapes]');
+  // a tool not on the bar waits in the lesson's "more tools" drawer (core/tools.js): look there too
+  const tq = sel => toolbar.querySelector(sel) || document.querySelector('#toolDrawer ' + sel);
+  const tqa = sel => [...toolbar.querySelectorAll(sel), ...document.querySelectorAll('#toolDrawer ' + sel)];
+  tqa('[data-tool]').forEach(x => x.setAttribute('aria-pressed', x.dataset.tool === pen.tool));
+  // each pen shows its own colour and size, on its button and in its menu: the pencil its lead sizes,
+  // the marker and the eraser just get thicker. Colours show as they come out on the page in front of her.
+  const name = (t, i) => t === 'pencil' ? LEADS[i] + ' מ״מ' : LEVELS[t][i];
+  const sample = (t, i) => Math.max(1.5, Math.min(14, WIDTHS[t][i] * (t === 'pencil' ? 1000 : 300)));
+  const shown = (t, c) => onWhite && t !== 'marker' ? ON_WHITE[c] || c : c;
+  for (const t of ['pencil', 'marker', 'eraser']) {
+    const k = kit(t);
+    tqa(`[data-wi-of="${t}"]`).forEach(x => {
+      const i = +x.dataset.wi;
+      x.setAttribute('aria-checked', i === k.wi);
+      x.querySelector('span').textContent = name(t, i);
+      x.querySelector('path').setAttribute('stroke-width', sample(t, i));
+    });
+    tqa(`[data-ink-of="${t}"]`).forEach(x => {
+      x.setAttribute('aria-checked', x.dataset.ink === k.c);
+      x.style.setProperty('--ink', shown(t, x.dataset.ink));
+      x.setAttribute('aria-label', inkName(t, x.dataset.ink));
+    });
+    const b = tq(`.pen-tool[data-tool="${t}"]`);
+    if (!b) continue;
+    const line = b.querySelector('.pen-line');
+    if (line) {
+      line.style.setProperty('--ink', shown(t, k.c));
+      line.style.setProperty('--thick', Math.round(2 + k.wi * 1.6) + 'px');
+    }
+    b.setAttribute('aria-label', `${TOOLS[t][0]}, ${t === 'eraser' ? '' : inkName(t, k.c) + ', '}${name(t, k.wi)}`);
+  }
+  tqa('[data-pick]').forEach(x => x.setAttribute('aria-checked', x.dataset.pick === pen.ruler));
+  tqa('[data-dpick]').forEach(x => x.setAttribute('aria-checked', x.dataset.dpick === dictMode()));
+  const db = tq('[data-dict]');
+  if (db) {
+    db.querySelector('.dname').textContent = dictMode() === 'he' ? 'מילון' : 'עברי–אנגלי';
+    db.setAttribute('aria-label', 'מילון ' + DICTS[dictMode()]);
+  }
+  const rb = tq('[data-ruler]');
+  if (rb) {
+    rb.setAttribute('aria-pressed', isRuler(pen.tool));
+    rb.querySelector('.rname').textContent = { ruler: 'סרגל', rtri: 'ישר זווית' }[pen.ruler] || RULERS[pen.ruler][0];
+  }
+  const sb = tq('[data-shapes]');
   if (sb) {
     // in hand, the button shows the shape it draws, in picture and in words
     const on = pen.tool === 'shapes', ico = on ? 'shape:' + pen.shape : 'shapes';
@@ -228,10 +271,10 @@ function markToolbar() {
     const slot = sb.querySelector('.sico');
     if (slot.dataset.ico !== ico) { slot.dataset.ico = ico; slot.innerHTML = on ? rulerSvg(SHAPES[pen.shape][1]) : toolSvg(SHAPES_ICON); }
     sb.querySelector('.sname').textContent = on ? ({ rtri: 'ישר זווית' }[pen.shape] || SHAPES[pen.shape][0]) : 'צורות';
-    toolbar.querySelectorAll('[data-shape]').forEach(x => x.setAttribute('aria-checked', x.dataset.shape === pen.shape));
+    tqa('[data-shape]').forEach(x => x.setAttribute('aria-checked', x.dataset.shape === pen.shape));
   }
-  toolbar.querySelector('[data-undo]').disabled = !history.length;
-  toolbar.querySelector('[data-redo]').disabled = !redos.length;
+  tq('[data-undo]').disabled = !history.length;
+  tq('[data-redo]').disabled = !redos.length;
 }
 // a toolbar button with a menu under it: tap does what the button decides (given a way to open the
 // menu), a long press always opens it, a tap outside closes it. Returns open(on).
@@ -258,19 +301,16 @@ export function bindToolbar(el, subjectPaper) {
   if (!set.rulers.includes(pen.ruler)) pen.ruler = 'ruler';
   if (![...set.write, ...set.rulers, ...set.extra, ...(set.shapes ? ['shapes'] : [])].includes(pen.tool)) pen.tool = 'type';
   el.querySelectorAll('[data-tool]').forEach(x => x.onclick = () => { pen.tool = x.dataset.tool; markAll(); });
-  el.querySelectorAll('[data-ink]').forEach(x => x.onclick = () => { pen.c = x.dataset.ink; if (pen.tool === 'type' || pen.tool === 'eraser') pen.tool = 'pencil'; markAll(); });
+  // the colour-and-size window stays open while she sets the pens; a tap outside or × closes it
+  const inks = menuButton(el.querySelector('[data-inks]'), o => o());
+  el.querySelector('[data-inks-close]').onclick = () => inks(false);
+  el.querySelectorAll('[data-ink-of]').forEach(s => s.onclick = () => { pen.tool = s.dataset.inkOf; pen.c = s.dataset.ink; markAll(); });
+  el.querySelectorAll('[data-wi-of]').forEach(s => s.onclick = () => { pen.tool = s.dataset.wiOf; pen.wi = +s.dataset.wi; markAll(); });
   el.querySelector('[data-undo]').onclick = () => { const st = history.pop(); if (st) { st.undo(); redos.push(st); } markToolbar(); };
   el.querySelector('[data-redo]').onclick = () => { const st = redos.pop(); if (st) { st.redo(); history.push(st); } markToolbar(); };
   const calc = el.querySelector('[data-calc]');
   if (calc) { calc.setAttribute('aria-pressed', calcOpen()); calc.onclick = () => toggleCalc(); }
 
-  // the width button opens its menu at once: there is nothing to pick up, only a size to choose
-  const widths = menuButton(el.querySelector('[data-width]'), open => open());
-  el.querySelectorAll('[data-wi]').forEach(x => x.onclick = () => {
-    pen.wi = +x.dataset.wi;
-    if (pen.tool === 'type') pen.tool = 'pencil';
-    widths(false); markAll();
-  });
   // the measuring button: a tap picks it up; a tap on the one in hand, or a long press, opens the rulers
   const rulers = menuButton(el.querySelector('[data-ruler]'), open => {
     if (isRuler(pen.tool)) return open();

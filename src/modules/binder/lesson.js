@@ -8,11 +8,14 @@ import { setTips } from '../../core/owl.js';
 import { speakQueue } from '../../core/speech.js';
 import * as notebook from '../../items/notebook.js';
 import * as draw from '../../items/draw.js';
+import * as tools from '../../core/tools.js';
+import { cheer } from '../../core/cheer.js';
 import * as reading from '../../core/reading.js';
 import { setDictContext } from '../../core/dict.js';
 import * as sheets from '../sheets.js';
 import * as sources from '../sources.js';
 import * as recording from './recording.js';
+import { waiting } from './newpage.js';
 import { paperOf, PAPER_NAME, langOf, fmtDate, soon, statusBadge, textIn, setTopic } from './common.js';
 
 export async function lessonsTab(body, go, s, lessons, lessonId) {
@@ -29,11 +32,14 @@ export async function lessonsTab(body, go, s, lessons, lessonId) {
   body.innerHTML = '<div id="sheet"></div>';
   // a lesson keeps its writing in one notebook page
   let page = pagesOf(cur.id)[0];
-  if (!page) page = await db.put('items', { id: db.uid(), lessonId: cur.id, type: 'notebook', title: cur.name, state: notebook.create(paperOf(s)), createdAt: Date.now(), updatedAt: Date.now() });
-  return lessonSheet(body.querySelector('#sheet'), go, s, cur, page, lessons);
+  // a new lesson starts on the page picked in the "new lesson page" window; a photo becomes its first page
+  const pick = waiting.get(cur.id);
+  waiting.delete(cur.id);
+  if (!page) page = await db.put('items', { id: db.uid(), lessonId: cur.id, type: 'notebook', title: cur.name, state: pick?.file ? { blocks: [] } : notebook.create(pick?.paper || paperOf(s)), createdAt: Date.now(), updatedAt: Date.now() });
+  return lessonSheet(body.querySelector('#sheet'), go, s, cur, page, lessons, pick?.file && pick);
 }
 
-function lessonSheet(el, go, s, l, page, lessons) {
+function lessonSheet(el, go, s, l, page, lessons, photo = null) {
   // the list is newest first: the earlier lesson is the next one in it
   const at = lessons.indexOf(l), earlier = lessons[at + 1], later = lessons[at - 1];
   const opt = x => `<button role="menuitem" data-go="lesson/${x.id}" ${x === l ? 'aria-current="true"' : ''}>
@@ -61,10 +67,9 @@ function lessonSheet(el, go, s, l, page, lessons) {
           <button class="act lead" id="readAll">${ICON.speaker}<span>הקראה</span></button>
           <button class="act" id="recNote" data-record-any><span class="rec">${ICON.mic}</span><span>כתיבה בקול</span></button>
           <button class="act" id="recLesson" aria-pressed="false" aria-label="הקלטת שיעור"><span class="rec">${ICON.recDot}</span><span>הקלטה</span></button>
-          <button class="act" id="typeMode" aria-pressed="false" hidden>${draw.typeIcon()}<span>הקלדה</span></button>
-          <span class="look-home" id="lookHome">${reading.picker(reading.readOf(s), s.name)}</span>
-          <span class="act-sep" aria-hidden="true"></span>
-          <div class="pop-wrap add-split">
+          <span class="opt-home" data-opt-home="type"><button class="act" id="typeMode" aria-pressed="false" hidden>${draw.typeIcon()}<span>הקלדה</span></button></span>
+          <span class="look-home opt-home" id="lookHome" data-opt-home="look">${reading.picker(reading.readOf(s), s.name)}</span>
+          <span class="opt-home" data-opt-home="page"><div class="pop-wrap add-split">
             <button class="act" id="addDraw" aria-label="הוספת דף ${PAPER_NAME[paperOf(s)]}">${ICON.plus}<span>דף ${PAPER_NAME[paperOf(s)]}</span></button>
             <button class="act split-more" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="addMenu" aria-label="דפים מסוג אחר">${ICON.chev}</button>
             <div class="pop-menu add-menu" id="addMenu" role="menu" hidden>
@@ -75,8 +80,9 @@ function lessonSheet(el, go, s, l, page, lessons) {
               <label role="menuitem" class="menu-file" data-photo="text"><span class="page-thumb" aria-hidden="true">${ICON.notes}</span><span>צילום לטקסט</span><input type="file" accept="image/*" capture="environment" hidden></label>
               <label role="menuitem" class="menu-file" data-photo="text"><span class="page-thumb" aria-hidden="true">${ICON.images}</span><span>טקסט מתוך תמונה</span><input type="file" accept="image/*" hidden></label>
             </div>
-          </div>
-          <button class="icon-btn full-btn" id="full"></button>
+          </div></span>
+          <span class="opt-home" data-opt-home="full"><button class="icon-btn full-btn" id="full"></button></span>
+          ${tools.buttonHTML()}
           <div class="pop-wrap">
             <button class="icon-btn more-btn" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu" aria-label="עוד אפשרויות לדף">⋯</button>
             <div class="more-menu pop-menu" id="moreMenu" role="menu" hidden>
@@ -91,6 +97,7 @@ function lessonSheet(el, go, s, l, page, lessons) {
             </div>
           </div>
         </div>
+        ${tools.drawerHTML()}
       </header>
       <div id="recBox"></div>
       <div id="pageBody"></div>
@@ -116,11 +123,13 @@ function lessonSheet(el, go, s, l, page, lessons) {
   // full screen: only the page is left; the browser's own full screen too, where it has one
   const fullBtn = el.querySelector('#full');
   const root = document.documentElement;
+  let tray = null;  // the "more tools" drawer, mounted below once the page is drawn
   const showFull = on => {
     document.body.classList.toggle('focus', on);
     fullBtn.setAttribute('aria-pressed', on);
     fullBtn.ariaLabel = fullBtn.title = on ? 'יציאה ממסך מלא' : 'מסך מלא';
     fullBtn.innerHTML = on ? ICON.shrink : ICON.expand;
+    tray?.again();  // in full screen the way out stays on the bar
   };
   const nativeFull = () => document.fullscreenElement || document.webkitFullscreenElement;
   const setFull = on => {
@@ -173,15 +182,16 @@ function lessonSheet(el, go, s, l, page, lessons) {
   // the "Aa" settings then sit in the pen's toolbar, where typing was
   const typeBtn = el.querySelector('#typeMode'), lookHome = el.querySelector('#lookHome'), lookNode = lookHome.firstElementChild;
   const showType = () => typeBtn.setAttribute('aria-pressed', draw.penTool() === 'type');
+  // where each optional tool sits (the bar or the drawer) is core/tools.js's job, after every redraw
   const placeTools = box => {
-    const slot = box.querySelector('[data-look-slot]');
-    (slot || lookHome).append(lookNode);
-    typeBtn.hidden = !slot;
+    typeBtn.hidden = !box.querySelector('[data-look-slot]');
     showType();
+    tray?.again();
   };
   typeBtn.onclick = () => draw.setTool('type');
   const offPen = draw.onPen(showType);
   const ctl = notebook.mount(pageBody, page, { save: st => { page.state = st; persist(); }, name: l.name, paper: paperOf(s), lang: langOf(s), onRender: placeTools });
+  tray = tools.mount(el, () => ({ keep: { look: lookNode }, force: document.body.classList.contains('focus') ? ['full'] : [] }));
   el.querySelector('#lessonUnit')?.addEventListener('change', async e => {
     await setTopic(s, l, e.target.value);
     el.querySelector('#lessonTopic').textContent = l.unit ? ` • ${l.unit}` : '';
@@ -220,6 +230,11 @@ function lessonSheet(el, go, s, l, page, lessons) {
       try { await ctl.addScan(f, { toText }); } catch (e) { savedEl.textContent = 'לא הצלחתי לפתוח את התמונה. נסי תמונה אחרת.'; }
     };
   });
+  // a lesson started from a photo in the "new lesson page" window opens on it
+  if (photo) {
+    savedEl.textContent = 'טוען את הדף…';
+    ctl.addScan(photo.file, { toText: photo.toText }).catch(() => { savedEl.textContent = 'לא הצלחתי לפתוח את התמונה. נסי תמונה אחרת.'; });
+  }
   el.querySelector('#recNote').onclick = () => ctl.dictate();
   const offRec = recording.mount(el.querySelector('#recBox'), l, { button: el.querySelector('#recLesson') });
   twoTap(el.querySelector('#delLesson'), 'בטוח? לוחצים שוב למחיקה', async () => {
@@ -235,7 +250,10 @@ function lessonSheet(el, go, s, l, page, lessons) {
     if (l.status === 'approved') l.approvedAt = Date.now();
     showStatus();
     await db.put('lessons', l);
-    if (l.status === 'approved' && state.prefs.auto) speakQueue([{ text: 'השיעור גמור ונשמר בקלסר.', el: approveBtn }]);
+    if (l.status !== 'approved') return;
+    // praise, with the lessons she finished in this notebook this week, and the way on
+    const week = lessons.filter(x => x.status === 'approved' && Date.now() - (x.approvedAt || 0) < 7 * 864e5).length;
+    cheer('lesson', { week, next: !!later }, { action: later ? { label: 'לשיעור הבא', run: () => go('lesson/' + later.id) } : { label: 'לכל השיעורים', run: () => go(`subject/${s.id}/contents`) } });
   };
 
   // flush a pending save when leaving the page

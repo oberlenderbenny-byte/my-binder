@@ -6,6 +6,7 @@
 import * as db from '../core/db.js';
 import { ICON, esc, aiSoon } from '../core/ui.js';
 import { speakQueue } from '../core/speech.js';
+import { cheer, compare } from '../core/cheer.js';
 import { setTips } from '../core/owl.js';
 import * as reading from '../core/reading.js';
 import { wiki, openFor } from './sources.js';
@@ -117,7 +118,12 @@ export async function view(desk, go, s, topic, { subjIco, lang }) {
       if (options[picked].ok && first) right++;
       draw();
     });
-    if ($('#nextQ')) $('#nextQ').onclick = () => { at++; if (at < round.length) ask(); draw(); };
+    if ($('#nextQ')) $('#nextQ').onclick = () => {
+      at++;
+      if (at < round.length) ask();
+      else cheer('practice', { right, of: round.length, before: compare(`words:${s.id}`, right, round.length) });
+      draw();
+    };
     if ($('#similar')) $('#similar').onclick = () => {
       // another word in place of this one, same place in the round
       const rest = words.filter(w => !round.includes(w));

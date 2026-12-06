@@ -18,7 +18,7 @@ export const PAGES = [
 ];
 
 export const ACCENTS = {
-  indigo: 'אינדיגו רגוע',
+  indigo: 'כחול רגוע',
   lavender: 'לבנדר בהיר',
   mint: 'ירוק מנטה',
   amber: 'ענבר חם',
@@ -28,6 +28,8 @@ export const ACCENTS = {
 export function applyLook(accent = state.profile.accent) {
   const root = document.documentElement;
   root.dataset.accent = ACCENTS[accent] ? accent : 'indigo';
+  root.dataset.theme = state.prefs.theme === 'dark' ? 'dark' : 'light';
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', root.dataset.theme === 'dark' ? '#10131E' : '#EEF4FF');
   root.classList.toggle('no-voice', !state.prefs.voice);
   root.classList.toggle('no-pen', !state.prefs.pen);
 }

@@ -96,7 +96,7 @@
 .scan-voice {
   width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.6); min-width: 34px; min-height: 34px; transform: translate(-50%, -50%);
   border-radius: 999px; border: 2px solid #fff; background: #5B5CE6; color: #fff; cursor: pointer;
-  font: 700 18px var(--body); box-shadow: 0 2px 6px rgba(0, 0, 0, .35);
+  font: 700 18px var(--body); box-shadow: 0 2px 6px rgb(0 0 0 / calc(.35 * var(--shade)));
 }
 .scan-voice.recording { background: #E11D48; animation: pulse 1s ease-in-out infinite; }
 .scan-voice.playing { background: #059669; }
@@ -108,7 +108,7 @@
 .voice-pop {
   position: fixed; z-index: 50; display: flex; gap: 6px; padding: 4px;
   border-radius: 999px; background: var(--surface-top); border: 1px solid var(--line-strong);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, .35);
+  box-shadow: 0 6px 18px rgb(0 0 0 / calc(.35 * var(--shade)));
 }
 .voice-pop button {
   display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 0;
@@ -157,7 +157,7 @@
 /* the small bar under a shape picked up with the shapes tool */
 .shape-bar {
   position: absolute; z-index: 3; display: flex; align-items: center; gap: 6px; padding: 6px;
-  border-radius: var(--r-md); background: var(--surface-high); border: 1px solid var(--line); box-shadow: 0 8px 20px rgba(0, 0, 0, .35);
+  border-radius: var(--r-md); background: var(--surface-high); border: 1px solid var(--line); box-shadow: 0 8px 20px rgb(0 0 0 / calc(.35 * var(--shade)));
 }
 .shape-bar[hidden] { display: none; }
 .shape-bar .mini { min-width: 44px; min-height: 44px; font-size: 18px; }

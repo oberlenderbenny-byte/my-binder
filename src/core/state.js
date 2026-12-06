@@ -22,8 +22,17 @@ export const state = {
     pencil: false,
     // she closed the offer to put Owlik on the home screen (modules/install.js)
     installHide: false,
+    // the look of the whole app: a white page with blue around it, or the dark one (profile.js)
+    theme: 'light',
+    // the "more tools" drawer: what is on the bar and how often each tool is used (core/tools.js)
+    tools: null,
+    // each pen's own colour and size: { pencil: { c, wi }, marker: { c, wi }, eraser: { wi } } (items/draw.js)
+    ink: null,
+    // the last practice result on each thing, to tell her when she improves (core/cheer.js)
+    scores: null,
   },
-  profile: { name: '', nick: '', color: AVATAR_COLORS[0], photo: null, skipped: false, pin: null, look: null, accent: 'indigo' },
+  profile: { name: '', nick: '', color: AVATAR_COLORS[0], photo: null, skipped: false, pin: null, look: null, accent: 'indigo', as: 'f' },
+  // as: how the app speaks to the student, 'f' (את) or 'm' (אתה); chosen on the profile page
   setup: { answers: {}, idx: 0, done: {}, doneAt: {}, stuck: {}, t0: null },
   // the weekly timetable (core/timetable.js): bell times, and the notebook in each period
   timetable: {

@@ -74,12 +74,11 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he',
 
   const card = (b, i) => b.type === 'scan' && b.id === reading && b.ocr !== undefined ? ocrCard(b, i) : `
     <section class="block-card ${b.type}" data-block="${b.id}">
-      <div class="block-head">
+      ${b.type === 'draw' ? '' /* a drawing page is the paper itself, edge to edge, with no strip above it */ : `<div class="block-head">
         <div class="block-label">
           <input class="block-title" value="${esc(titleOf(b, i))}" aria-label="כותרת">
-          ${b.type === 'draw' ? '<span class="draw-hint" aria-live="polite"></span>' : ''}
         </div>
-      </div>
+      </div>`}
       ${b.type === 'scan' ? scan.toolsHTML() + scan.stageHTML()
         : b.type === 'draw' ? draw.sheetHTML(b)
         : `<textarea class="block-text paper-${paper}" id="blk-${b.id}" placeholder="${i === 0 ? 'מה למדנו היום? אפשר לכתוב או להכתיב' : 'עוד פסקה'}">${esc(b.text)}</textarea>
