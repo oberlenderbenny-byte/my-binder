@@ -5,7 +5,7 @@ import * as db from '../../core/db.js';
 import { state } from '../../core/state.js';
 import { ICON, esc, sayLine, twoTap } from '../../core/ui.js';
 import { setTips } from '../../core/owl.js';
-import { speakQueue } from '../../core/speech.js';
+import { speakQueue, stopSpeaking, isSpeaking, onSpeaking } from '../../core/speech.js';
 import * as notebook from '../../items/notebook.js';
 import * as draw from '../../items/draw.js';
 import * as tools from '../../core/tools.js';
@@ -64,10 +64,10 @@ function lessonSheet(el, go, s, l, page, lessons, photo = null) {
           <span class="saved" id="saved" aria-live="polite"></span>
         </div>
         <div class="actions">
-          <button class="act lead" id="readAll">${ICON.speaker}<span>הקראה</span></button>
+          <button class="act mode" id="typeMode" aria-pressed="true">${draw.typeIcon()}<span>הקלדה</span></button>
           <button class="act" id="recNote" data-record-any><span class="rec">${ICON.mic}</span><span>כתיבה בקול</span></button>
           <button class="act" id="recLesson" aria-pressed="false" aria-label="הקלטת שיעור"><span class="rec">${ICON.recDot}</span><span>הקלטה</span></button>
-          <span class="opt-home" data-opt-home="type"><button class="act" id="typeMode" aria-pressed="false" hidden>${draw.typeIcon()}<span>הקלדה</span></button></span>
+          <button class="act" id="readAll" hidden>${ICON.speaker}<span>הקראה</span></button>
           <span class="look-home opt-home" id="lookHome" data-opt-home="look">${reading.picker(reading.readOf(s), s.name)}</span>
           <span class="opt-home" data-opt-home="page"><div class="pop-wrap add-split">
             <button class="act" id="addDraw" aria-label="הוספת דף ${PAPER_NAME[paperOf(s)]}">${ICON.plus}<span>דף ${PAPER_NAME[paperOf(s)]}</span></button>
@@ -82,7 +82,6 @@ function lessonSheet(el, go, s, l, page, lessons, photo = null) {
             </div>
           </div></span>
           <span class="opt-home" data-opt-home="full"><button class="icon-btn full-btn" id="full"></button></span>
-          ${tools.buttonHTML()}
           <div class="pop-wrap">
             <button class="icon-btn more-btn" data-pop aria-haspopup="menu" aria-expanded="false" aria-controls="moreMenu" aria-label="עוד אפשרויות לדף">⋯</button>
             <div class="more-menu pop-menu" id="moreMenu" role="menu" hidden>
@@ -178,18 +177,37 @@ function lessonSheet(el, go, s, l, page, lessons, photo = null) {
   // letter size, spacing and paper colour belong to the notebook, and change while she looks
   const pageBody = el.querySelector('#pageBody'), look = reading.readOf(s);
   reading.apply(pageBody, look);
-  // on a page with the pen, typing is one of the ways to write, beside reading and dictation up here;
-  // the "Aa" settings then sit in the pen's toolbar, where typing was
+  // up here are the ways to put the lesson in: typing (where the page starts), dictation and recording.
+  // Reading aloud reads what is on the page, so it sits on the bar right above the page; only a lesson
+  // with no page to write on (photos alone) keeps it up here
   const typeBtn = el.querySelector('#typeMode'), lookHome = el.querySelector('#lookHome'), lookNode = lookHome.firstElementChild;
-  const showType = () => typeBtn.setAttribute('aria-pressed', draw.penTool() === 'type');
+  // typing is marked only while it is what she is doing: not while the pen is in hand, and not while
+  // dictation or recording is on (those turn red and pulse instead), so one way is marked at a time
+  const busy = () => !!el.querySelector('#recNote.listening, #recLesson.listening');
+  const showType = () => typeBtn.setAttribute('aria-pressed', draw.penTool() === 'type' && !busy());
   // where each optional tool sits (the bar or the drawer) is core/tools.js's job, after every redraw
+  const readTop = el.querySelector('#readAll');
+  function showReading(on) {
+    el.querySelectorAll('#readAll, [data-read-aloud]').forEach(b => {
+      b.classList.toggle('reading-on', on);
+      b.setAttribute('aria-pressed', on);
+      b.setAttribute('aria-label', on ? 'עצירת ההקראה' : 'הקראת הדף');
+      b.querySelector('span').textContent = on ? 'עצירה' : 'הקראה';
+    });
+  }
+  const offSpeak = onSpeaking(showReading);
   const placeTools = box => {
-    typeBtn.hidden = !box.querySelector('[data-look-slot]');
+    const paper = !!box.querySelector('[data-look-slot]');
+    typeBtn.hidden = !paper;
+    readTop.hidden = paper;
+    showReading(isSpeaking());
     showType();
     tray?.again();
   };
   typeBtn.onclick = () => draw.setTool('type');
   const offPen = draw.onPen(showType);
+  const watchModes = new MutationObserver(showType);
+  el.querySelectorAll('#recNote, #recLesson').forEach(x => watchModes.observe(x, { attributes: true, attributeFilter: ['class'] }));
   const ctl = notebook.mount(pageBody, page, { save: st => { page.state = st; persist(); }, name: l.name, paper: paperOf(s), lang: langOf(s), onRender: placeTools });
   tray = tools.mount(el, () => ({ keep: { look: lookNode }, force: document.body.classList.contains('focus') ? ['full'] : [] }));
   el.querySelector('#lessonUnit')?.addEventListener('change', async e => {
@@ -216,7 +234,10 @@ function lessonSheet(el, go, s, l, page, lessons, photo = null) {
       await db.put('subjects', s);
     },
   });
-  el.querySelector('#readAll').onclick = () => ctl.readAloud();
+  // reading aloud: the button turns into "stop" while it reads, and a second tap stops it
+  const readAloud = () => (isSpeaking() ? stopSpeaking() : ctl.readAloud());
+  readTop.onclick = readAloud;
+  el.addEventListener('click', e => { if (e.target.closest('[data-read-aloud]')) readAloud(); });
   el.querySelector('#addDraw').onclick = () => ctl.addDrawing();
   el.querySelectorAll('[data-add-paper]').forEach(b => b.onclick = () => ctl.addDrawing(b.dataset.addPaper));
   // a photo page, or a photo read straight into text; from the camera or the photos, the same either way
@@ -265,7 +286,7 @@ function lessonSheet(el, go, s, l, page, lessons, photo = null) {
     setDictContext(null);
     ctl.dispose();
     if (document.body.classList.contains('focus')) setFull(false);
-    offLeave(); offPen(); offRec();
+    offLeave(); offPen(); offRec(); offSpeak(); watchModes.disconnect();
     if (t) { clearTimeout(t); write(); }
   };
 }

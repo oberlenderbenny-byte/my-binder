@@ -341,3 +341,5 @@ a.btn { text-decoration: none; }
   .set-nav { flex-direction: row; flex-wrap: wrap; }
   .set-link { flex: 1 1 200px; }
 }
+/* the line between the name and the picture, as in the profile design */
+.me-sep { border: 0; border-top: 1.5px solid var(--line); margin: 18px 0 4px; }

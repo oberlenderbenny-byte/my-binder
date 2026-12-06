@@ -1,6 +1,6 @@
-// The lesson's tools, few at a time: reading aloud, dictation and recording are always in the header,
+// The lesson's tools, few at a time: typing, dictation and recording are always in the header,
 // and the pen's basics (pencil, highlighter, eraser, colours, undo) in its toolbar. Everything else
-// waits in the "more tools" drawer, and any of it can be put back on the bar for good.
+// waits in the "more tools" drawer, opened by "a tool more" at the end of the pen toolbar, and any of it can be put back on the bar for good.
 // The app watches which tools she reaches for: one used often (five times, on two days) is offered
 // for the bar once. It is never moved without her yes, so the bar doesn't change under her hand.
 //   state.prefs.tools: { pinned: [id], use: { id: { n, days: ['YYYY-MM-DD'] } }, asked: [id] }
@@ -11,7 +11,7 @@ import { state, save } from './state.js';
 import { ICON, esc } from './ui.js';
 
 export const NAMES = {
-  type: 'הקלדה', look: 'גודל ומרווח', page: 'הוספת דף', full: 'מסך מלא',
+  look: 'גודל ומרווח', page: 'הוספת דף', full: 'מסך מלא',
   dict: 'מילון', calc: 'מחשבון', ruler: 'סרגל', shapes: 'צורות', compass: 'מחוגה', axes: 'צירים',
 };
 const ORDER = Object.keys(NAMES);
@@ -52,62 +52,81 @@ export const asked = id => { prefs().asked.push(id); save(); };
 export const byUse = ids => ids.slice().sort((a, b) => ((prefs().use[b]?.n || 0) - (prefs().use[a]?.n || 0)) || ORDER.indexOf(a) - ORDER.indexOf(b));
 
 // ---------- in the page ----------
-// a tool that shows its own name (most do) gets no second one under it
+// the drawer is two calm groups of tiles: one tap takes a tool. A small "on the bar" mark shows what is
+// already up there; pinning and unpinning wait behind "arrange the bar", so the tiles carry no buttons
+export const GROUPS = [['כתיבה ודף', ['page', 'look', 'full']], ['כלי עזר', ['calc', 'ruler', 'shapes', 'compass', 'axes', 'dict']]];
+const groupOf = id => GROUPS.findIndex(g => g[1].includes(id));
 const tileHTML = id => `
   <div class="tool-tile" data-tile="${id}">
     <div class="tile-tool"></div>
     ${id === 'look' || id === 'full' ? `<span class="tile-name">${NAMES[id]}</span>` : ''}
+    <button class="tile-onbar" data-onbar="${id}" hidden><span>${NAMES[id]}</span></button>
+    <span class="tile-chip" aria-hidden="true">בשורה</span>
     <button class="tile-pin" data-pin="${id}" aria-pressed="false"></button>
   </div>`;
 export const drawerHTML = () => `
   <div class="tool-suggest" id="toolSuggest" role="status" hidden></div>
   <section class="tool-drawer" id="toolDrawer" aria-label="כלים נוספים" hidden>
     <div class="tool-drawer-head">
-      <p><b>כלים נוספים</b><span>כלי שמשתמשים בו הרבה אפשר להוסיף לשורת הכלים, והוא יישאר שם.</span></p>
+      <p><b>כלים נוספים</b><span>לחיצה אחת מפעילה כלי. הסימון "בשורה" מראה מה כבר נמצא בשורת הכלים.</span></p>
+      <button class="btn ghost small" data-arrange aria-pressed="false">סידור השורה</button>
       <button class="icon-btn" data-drawer-close aria-label="סגירת הכלים הנוספים">×</button>
     </div>
-    <div class="tool-tiles"></div>
+    ${GROUPS.map(([title], g) => `<h3 class="tool-group" data-group-title="${g}">${title}</h3><div class="tool-tiles" data-group="${g}"></div>`).join('')}
   </section>`;
-export const buttonHTML = () => `<button class="act tools-btn" id="toolsBtn" aria-expanded="false" aria-controls="toolDrawer">${GRID}<span>עוד כלים</span></button>`;
-const GRID = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/></svg>';
 
 // puts every tool where it belongs now: on the bar (its home) if pinned or forced there, otherwise
 // in the drawer. root holds the homes and the drawer; keep: elements that outlive a redraw of the
 // toolbar (the reading-look picker); force: ids that must be on the bar at the moment (full screen)
 export function arrange(root, { keep = {}, force = [] } = {}) {
-  const tiles = root.querySelector('.tool-tiles');
-  if (!tiles) return;
+  const drawer = root.querySelector('#toolDrawer');
+  if (!drawer) return;
+  const tileOf = id => drawer.querySelector(`[data-tile="${id}"]`);
   const homes = {};
   root.querySelectorAll('[data-opt-home]').forEach(h => { homes[h.dataset.optHome] = h; });  // the last one wins: the toolbar's
   const present = [];
   for (const id of ORDER) {
     const home = homes[id];
     const fresh = home?.firstElementChild;
-    const inTile = tiles.querySelector(`[data-tile="${id}"] .tile-tool`)?.firstElementChild;
+    const inTile = tileOf(id)?.querySelector('.tile-tool')?.firstElementChild;
     const other = [...root.querySelectorAll(`[data-opt-home="${id}"]`)].map(h => h.firstElementChild).find(Boolean);
     const el = fresh || other || keep[id] || inTile;
-    if (!home || !el) { tiles.querySelector(`[data-tile="${id}"]`)?.remove(); continue; }
+    if (!home || !el) { tileOf(id)?.remove(); continue; }
     present.push(id);
-    let tile = tiles.querySelector(`[data-tile="${id}"]`);
-    if (!tile) { tiles.insertAdjacentHTML('beforeend', tileHTML(id)); tile = tiles.lastElementChild; }
+    let tile = tileOf(id);
+    if (!tile) { const box = drawer.querySelector(`.tool-tiles[data-group="${groupOf(id)}"]`); box.insertAdjacentHTML('beforeend', tileHTML(id)); tile = box.lastElementChild; }
     const onBar = pinned(id) || force.includes(id);
     if (onBar) home.append(el); else tile.querySelector('.tile-tool').replaceChildren(el);
     tile.classList.toggle('on-bar', onBar);
+    tile.querySelector('.tile-onbar').hidden = !onBar;
     tile.hidden = !!el.hidden;
     const p = tile.querySelector('.tile-pin');
     p.setAttribute('aria-pressed', onBar);
     p.disabled = force.includes(id);
     p.innerHTML = onBar ? `${ICON.check}<span>בשורה · הסרה</span>` : `${ICON.plus}<span>לשורת הכלים</span>`;
   }
-  byUse(present).forEach(id => tiles.append(tiles.querySelector(`[data-tile="${id}"]`)));
+  // in each group, what she uses most comes first; a group with nothing in it is not shown
+  drawer.querySelectorAll('.tool-tiles').forEach(box => {
+    const ids = [...box.children].map(t => t.dataset.tile);
+    byUse(ids).forEach(id => box.append(tileOf(id)));
+    const empty = ![...box.children].some(t => !t.hidden);
+    box.hidden = empty;
+    drawer.querySelector(`[data-group-title="${box.dataset.group}"]`).hidden = empty;
+  });
   return present;
 }
 
 // wires the drawer once per lesson page; again() re-arranges after the page below is redrawn
 export function mount(root, opts) {
-  const drawer = root.querySelector('#toolDrawer'), btn = root.querySelector('#toolsBtn'), hint = root.querySelector('#toolSuggest');
+  const drawer = root.querySelector('#toolDrawer'), hint = root.querySelector('#toolSuggest');
   let o = opts();
-  const open = on => { drawer.hidden = !on; btn.setAttribute('aria-expanded', on); };
+  const open = on => {
+    drawer.hidden = !on;
+    // the toolbar is redrawn with the page, so its "a tool more" button is looked up each time
+    root.querySelectorAll('[data-more-tools]').forEach(b => b.setAttribute('aria-expanded', on));
+    if (on) drawer.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    if (!on) { drawer.classList.remove('arranging'); root.querySelector('[data-arrange]')?.setAttribute('aria-pressed', false); }
+  };
   const suggest = present => {
     const id = offer(present);
     hint.hidden = !id;
@@ -120,15 +139,25 @@ export function mount(root, opts) {
     hint.querySelector('[data-no]').onclick = () => { asked(id); hint.hidden = true; };
   };
   const again = () => { o = opts(); suggest(arrange(root, o) || []); };
-  btn.onclick = () => open(drawer.hidden);
+  // "a tool more" on the pen's toolbar opens the drawer, and closes it
+  root.addEventListener('click', e => { if (e.target.closest('[data-more-tools]')) open(drawer.hidden); });
+  // "arrange the bar" shows a pin under each tile; tapping it again hides them
+  const arr = root.querySelector('[data-arrange]');
+  arr.onclick = () => { const on = arr.getAttribute('aria-pressed') !== 'true'; arr.setAttribute('aria-pressed', on); drawer.classList.toggle('arranging', on); };
   root.querySelector('[data-drawer-close]').onclick = () => open(false);
   drawer.addEventListener('click', e => {
     const p = e.target.closest('[data-pin]');
-    if (p) { pin(p.dataset.pin, p.getAttribute('aria-pressed') !== 'true'); again(); }
+    if (p) { pin(p.dataset.pin, p.getAttribute('aria-pressed') !== 'true'); again(); return; }
+    // a tool that is on the bar: its tile takes it from there
+    const b = e.target.closest('[data-onbar]');
+    // a tap on a tile beside its button counts as a tap on the tool
+    const tile = e.target.closest('.tool-tile');
+    if (tile && !b && !e.target.closest('button, label, input, [role="menu"]')) { tile.querySelector('.tile-tool button, .tile-tool label')?.click(); return; }
+    if (b) { [...root.querySelectorAll(`[data-opt-home="${b.dataset.onbar}"]`)].map(h => h.firstElementChild).filter(Boolean).pop()?.click(); open(false); }
   });
   // every tap on a tool, on the bar or in the drawer, is a use
   const onTap = e => {
-    if (e.target.closest('[data-pin]')) return;
+    if (e.target.closest('[data-pin], [data-onbar]')) return;
     const at = e.target.closest('[data-opt-home], [data-tile]');
     if (at && root.contains(at)) used(at.dataset.optHome || at.dataset.tile);
     // a tool taken from the drawer to write with: the drawer closes so the page is free; a button

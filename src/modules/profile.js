@@ -17,8 +17,8 @@ export function render(main, { go, pattern }) {
   const d = { name: p.name, nick: p.nick, photo: p.photo, look: p.look || (p.photo ? 'photo' : 'letter'), accent: ACCENTS[p.accent] ? p.accent : 'indigo', as: p.as === 'm' ? 'm' : 'f' };
   // the words on this page that change with the choice of את or אתה
   const G = as => as === 'm'
-    ? { nick: 'איך תרצה שאקרא לך? (כינוי, לא חובה)', pick: 'בחר תמונה או סמל', who: 'תלמיד ב־Owlik' }
-    : { nick: 'איך תרצי שאקרא לך? (כינוי, לא חובה)', pick: 'בחרי תמונה או סמל', who: 'תלמידה ב־Owlik' };
+    ? { nick: 'איך תרצה שאקרא לך? (כינוי, לא חובה)', pick: 'בחר תמונה או סמל', who: 'תלמיד ב־Owlik', eg: ['לדוגמה: יונתן', 'לדוגמה: יוני'] }
+    : { nick: 'איך תרצי שאקרא לך? (כינוי, לא חובה)', pick: 'בחרי תמונה או סמל', who: 'תלמידה ב־Owlik', eg: ['לדוגמה: נועה', 'לדוגמה: נועי'] };
   const preview = () => {
     const was = { ...p };
     Object.assign(p, d);
@@ -46,6 +46,7 @@ export function render(main, { go, pattern }) {
           </div>
         </div>
       </div>
+      <hr class="me-sep">
       <p class="set-sub" id="pickNote"></p>
       <div class="av-picks" role="radiogroup" aria-label="תמונה או סמל">
         <button class="av-pick" role="radio" data-look="letter" aria-label="האות הראשונה של השם"><span class="avatar letter sm" id="letterPick"></span><span>האות שלי</span><span class="pick-check" aria-hidden="true">${ICON.checkCircle}</span></button>
@@ -127,6 +128,8 @@ export function render(main, { go, pattern }) {
     $('#whoNote').textContent = w.who;
     $('#pickNote').textContent = w.pick;
     $('label[for="nick"]').textContent = w.nick;
+    $('#name').placeholder = w.eg[0];
+    $('#nick').placeholder = w.eg[1];
     main.querySelectorAll('[data-as]').forEach(b => b.setAttribute('aria-checked', b.dataset.as === d.as));
     main.querySelectorAll('[data-look]').forEach(b => b.setAttribute('aria-checked', b.dataset.look === d.look));
     main.querySelectorAll('[data-accent]').forEach(b => b.setAttribute('aria-checked', b.dataset.accent === d.accent));

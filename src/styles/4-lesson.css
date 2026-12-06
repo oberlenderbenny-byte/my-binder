@@ -79,23 +79,37 @@ body.focus .sheet-head { position: static; }
 .tgroup.pens { gap: 8px; }
 .tgroup.pens + .tgroup, .tgroup + .tgroup.pens { border-inline-start: 0; padding-inline-start: 0; }
 .tsep { width: 1px; height: 26px; background: var(--line); margin-inline: 4px; }
-/* a pen carries its own colour and size: a short line under its name, in that colour and thickness */
-.pen-tool { gap: 0; }
-.pen-line { display: block; width: 26px; height: var(--thick, 3px); margin-top: 2px; border-radius: 999px; background: var(--ink); box-shadow: 0 0 0 1px var(--ink-ring); }
-.pen-tool[aria-pressed="true"] .pen-line { box-shadow: 0 0 0 1.5px var(--cta-ink); }
-/* the colour-and-size window: a section for each pen, the eraser last */
-.ink-menu { width: 360px; max-height: calc(100vh - var(--bar-h, 84px) - 96px); overflow-y: auto; gap: 10px; }
+/* each pen is a chip with a dot of its colour; the pen in hand grows a little and a strip joins it,
+   with its colour, its thickness and an arrow to its own window */
+.pen-wrap { display: inline-flex; align-items: stretch; border-radius: var(--r-md); border: 1.5px solid var(--line); background: var(--surface); transition: transform var(--t-state), border-color var(--t-state), background var(--t-state); }
+.pen-wrap > .pen-tool { border: 0; }
+.pen-wrap .pen-tool:hover:not(:disabled) { background: transparent; }
+.pen-dot { display: block; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--ink, var(--accent)); box-shadow: 0 0 0 1px var(--ink-ring); }
+.pen-dot.hollow { background: transparent; box-shadow: inset 0 0 0 2px currentColor; }
+.pen-more { display: none; align-items: center; gap: 6px; padding: 0 8px; min-height: 44px; border: 0; border-inline-start: 1px solid var(--line-strong); background: transparent; color: var(--accent-soft-ink); font: inherit; cursor: pointer; }
+.pen-more .caret { width: 16px; height: 16px; }
+.pen-line { display: block; width: 18px; height: var(--thick, 3px); border-radius: 999px; background: var(--ink); }
+/* the pen in hand */
+.pen-wrap.on { transform: scale(1.06); border-color: var(--cta); background: var(--accent-soft); box-shadow: 0 2px 8px rgb(0 0 0 / calc(.15 * var(--shade))); z-index: 1; }
+.pen-wrap.on > .pen-tool, .pen-wrap.on > .pen-tool:hover:not(:disabled) { background: transparent; color: var(--accent-soft-ink); box-shadow: none; font-weight: 700; }
+.pen-wrap.on > .pen-tool .pen-dot { display: none; }
+.pen-wrap.on > .pen-more { display: inline-flex; }
+.pen-more[aria-expanded="true"] .caret { transform: rotate(180deg); }
+.tgroup:has(.pen-wrap) { gap: 8px; }
+/* "a tool more": opens the drawer of more tools */
+.page-tools .more-tool { border: 1.5px dashed var(--line-strong); color: var(--accent-soft-ink); }
+/* a pen's own window: its colours, then three sizes */
+.ink-menu { width: 330px; max-height: calc(100vh - var(--bar-h, 84px) - 96px); overflow-y: auto; gap: 12px; }
+.ink-title { display: inline-flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; color: var(--accent-soft-ink); }
+.ink-title svg { width: 20px; height: 20px; }
 .ink-close { width: 40px; height: 40px; font-size: 24px; }
-.ink-sec { display: flex; flex-direction: column; gap: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
-.ink-sec h4 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; font-weight: 700; }
-.ink-sec h4 svg { width: 20px; height: 20px; color: var(--secondary); }
-.pen-sizes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.pen-sizes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .pen-sizes button {
   display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 56px; padding: 4px 2px; cursor: pointer;
-  border-radius: var(--r-md); border: 1px solid var(--line); background: var(--surface); color: var(--fg); font: inherit; font-size: 13px; font-weight: 600;
+  border-radius: var(--r-md); border: 1.5px solid var(--line); background: var(--surface); color: var(--fg); font: inherit; font-size: 16px; font-weight: 600;
 }
 .pen-sizes button svg { width: 44px; height: 26px; }
-.pen-sizes button[aria-checked="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-soft-ink); }
+.pen-sizes button[aria-checked="true"] { background: var(--accent-soft); border-color: var(--cta); color: var(--accent-soft-ink); }
 .pen-inks { display: flex; flex-wrap: wrap; gap: 12px; padding: 2px 4px 4px; }
 .page-tools .ink-menu .ink, .ink-menu .ink { width: 44px; height: 44px; border: 0; box-shadow: inset 0 0 0 1px var(--ink-ring); }
 .page-tools .ink-menu .ink[aria-checked="true"], .ink-menu .ink[aria-checked="true"] { box-shadow: 0 0 0 3px var(--surface-high), 0 0 0 5px var(--fg); }
@@ -263,35 +277,43 @@ body.focus .sheet-head { position: static; }
 
 /* ---------- "more tools": the drawer under the lesson header ---------- */
 .opt-home { display: contents; }
-.tools-btn[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent-soft-ink); border-color: var(--accent); }
+.more-tool[aria-expanded="true"] { background: var(--accent-soft); color: var(--accent-soft-ink); border-color: var(--accent); }
 .tool-drawer {
   flex-basis: 100%; display: flex; flex-direction: column; gap: 12px; padding: 14px 16px;
   border-radius: var(--r-lg); background: var(--surface-low); border: 1px solid var(--line-strong);
 }
 .tool-drawer[hidden], .tool-suggest[hidden], .tool-tile[hidden] { display: none; }
 .tool-drawer-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.tool-drawer-head p { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 18px; }
+.tool-drawer-head p { flex: 1; margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 18px; }
 .tool-drawer-head p span { font-size: 16px; color: var(--muted); }
 .tool-drawer-head .icon-btn { font-size: 24px; flex: none; }
-.tool-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.tool-group { margin: 14px 0 8px; font-size: 16px; font-weight: 700; color: var(--accent-soft-ink); }
+.tool-group[hidden], .tool-tiles[hidden], .tile-onbar[hidden] { display: none; }
+.tool-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+/* a tile is one wide button: the tool's picture and name in a row, the "on the bar" mark at its end */
 .tool-tile {
-  display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 8px;
-  border-radius: var(--r-md); background: var(--surface); border: 1px solid var(--line);
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-height: 64px; padding: 6px 12px;
+  border-radius: var(--r-md); background: var(--surface); border: 1.5px solid var(--line);
 }
-.tool-tile.on-bar { border-color: var(--accent); }
-.tile-tool { display: flex; justify-content: center; align-items: center; min-height: 50px; }
-/* a tool that waits here stands a little larger than on the bar, with room for its name */
-.tile-tool .tool { min-width: 64px; height: 56px; font-size: 15px; }
-.tool-tile.on-bar .tile-tool:empty::before { content: '✓'; font-size: 22px; color: var(--accent); }
-.tile-name { font-size: 15px; color: var(--soft); }
-.tile-tool .act { white-space: nowrap; }
+.tool-tile.on-bar { border-color: var(--cta); background: var(--accent-soft); }
+.tile-tool { display: flex; align-items: center; min-height: 50px; }
+.tile-tool:empty { display: none; }
+.tile-tool .tool { flex-direction: row; gap: 8px; height: 50px; min-width: 0; padding: 0 6px; font-size: 17px; font-weight: 600; color: var(--fg); }
+.tile-tool .tool svg { width: 22px; height: 22px; color: var(--accent); }
+.tile-name { font-size: 17px; font-weight: 600; color: var(--fg); }
+.tile-onbar { flex: 1; display: flex; align-items: center; min-height: 50px; padding: 0 6px; border: 0; background: transparent; color: var(--accent-soft-ink); font: inherit; font-size: 17px; font-weight: 700; text-align: start; cursor: pointer; }
+.tile-chip { display: none; margin-inline-start: auto; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--cta); color: var(--accent-soft-ink); font-size: 14px; font-weight: 600; }
+.tool-tile.on-bar .tile-chip { display: inline-block; }
 .tile-pin {
-  display: inline-flex; align-items: center; justify-content: center; gap: 6px; width: 100%; min-height: 44px; padding: 0 10px; cursor: pointer;
+  display: none; align-items: center; justify-content: center; gap: 6px; flex-basis: 100%; min-height: 44px; padding: 0 10px; cursor: pointer;
   border-radius: var(--r-sm); border: 1px solid var(--line-strong); background: var(--surface-high); color: var(--fg); font: inherit; font-size: 15px; font-weight: 600;
 }
+.tool-drawer.arranging .tile-pin { display: inline-flex; }
+.tool-drawer.arranging .tile-chip { display: none; }
 .tile-pin svg { width: 18px; height: 18px; }
 .tile-pin[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-soft-ink); border-color: var(--accent); }
 .tile-pin:disabled { opacity: .6; cursor: default; }
+[data-arrange][aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-soft-ink); border-color: var(--cta); }
 /* a menu opened from a tile stays under its button but centres in the drawer, so it never leaves the screen */
 .tool-drawer { position: relative; }
 .tool-tile, .tool-tile .ruler-pick { position: static; }
@@ -414,3 +436,17 @@ body.focus .sheet-head { position: static; }
   }
   .page-tools [data-tool="compass"]:not([aria-pressed="true"]), .page-tools [data-tool="axes"]:not([aria-pressed="true"]) { width: 40px; }
 }
+/* in the drawer every tool reads as one line, picture then name, with no frame of its own */
+.tile-tool .act, .tile-tool .split-more { border: 0; background: transparent; box-shadow: none; font-size: 17px; font-weight: 600; color: var(--fg); }
+.tile-tool .tool[data-ruler], .tile-tool .tool[data-dict] { flex-wrap: nowrap; max-width: none; column-gap: 8px; }
+.tile-tool .tool[data-ruler] svg:first-child, .tile-tool .tool[data-dict] svg:first-child { flex-basis: auto; }
+.tool-tile { cursor: pointer; }
+.tool-tile:hover { border-color: var(--line-strong); }
+/* the way she is putting the lesson in now (typing): a light chip, like the pen in hand */
+.act.mode[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-soft-ink); border: 1.5px solid var(--cta); }
+.act.mode[aria-pressed="true"] svg { color: var(--accent-soft-ink); }
+/* reading aloud: while it reads, its button says "stop" and pulses softly; the paper keeps its look */
+.tool.reading-on, .tool.reading-on:hover:not(:disabled), .act.reading-on { background: var(--accent-soft); color: var(--accent-soft-ink); border: 1.5px solid var(--cta); box-shadow: none; animation: read-pulse 1.6s ease-in-out infinite; }
+@keyframes read-pulse { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--cta) 22%, transparent); } }
+.sheet-text.speaking, .sheet-text.speaking.paused { background: transparent; color: inherit; }
+@media (prefers-reduced-motion: reduce) { .tool.reading-on, .act.reading-on { animation: none; } }
