@@ -162,3 +162,23 @@
 .shape-bar[hidden] { display: none; }
 .shape-bar .mini { min-width: 44px; min-height: 44px; font-size: 18px; }
 .shape-bar .shape-name { padding-inline: 6px; font-size: 17px; font-weight: 600; white-space: nowrap; }
+
+/* a photographed page: "read the page", "read a part" and ⋯ in one row */
+.scan-tools { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; }
+.scan-tools .pop-wrap { margin-inline-start: auto; }
+.scan-more { font-size: 22px; letter-spacing: 1px; }
+.scan-menu { inset-inline-end: 0; min-width: 220px; }
+.scan-menu [aria-pressed="true"] { background: var(--accent-soft); }
+.scan-hint:empty { display: none; }
+.scan-hint { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.scan-tools [data-mode="part"][aria-pressed="true"] { background: var(--accent-soft); border-color: var(--cta); }
+.scan-stage[data-mode="part"] canvas { touch-action: none; cursor: crosshair; }
+/* a part she marked to hear: a dashed box over the photo; a tap reads it again */
+.scan-part { border: 3px dashed #2563EB; border-radius: 6px; background: rgb(37 99 235 / .06); }
+.scan-part:hover, .scan-part:focus-visible { background: rgb(37 99 235 / .14); }
+.scan-stage[data-mode="pen"] .scan-part { pointer-events: none; }
+/* what was read from the part, big, under the photo */
+.scan-heard { display: flex; align-items: flex-start; gap: 12px; padding: 14px 16px; border-radius: var(--r-md); background: var(--surface-high); border: 1px solid var(--line-strong); }
+.scan-heard-text { flex: 1; margin: 0; font-size: 20px; line-height: 1.8; }
+.scan-heard-acts { display: flex; gap: 6px; align-items: center; }
+.scan-heard-text span.speaking { background: var(--mark); color: var(--mark-ink); border-radius: 4px; }

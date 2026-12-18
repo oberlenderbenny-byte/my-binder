@@ -173,7 +173,7 @@ async function notebookDesk(desk, go, s, lessons, tab, lessonId, subjects) {
       ${subtabs(s, tab)}
       <div class="head-acts">
         ${toc && lessons.length ? `<button class="btn soft" id="readToc">${ICON.speaker}<span>הקראת התוכן</span></button>` : ''}
-        ${src ? sources.headButtons() : kind ? sheets.headButtons(kind) : `<button class="btn primary" id="newLesson">${ICON.noteAdd}<span>דף שיעור חדש</span></button>`}
+        ${src ? sources.headButtons() : kind ? sheets.headButtons(kind) : `<button class="btn primary" id="newLesson">${ICON.noteAdd}<span>הוספת דף</span></button>`}
       </div>
     </div>
     ${toc || kind || src ? `<p class="nb-sub">${sub}</p>` : ''}
@@ -182,11 +182,12 @@ async function notebookDesk(desk, go, s, lessons, tab, lessonId, subjects) {
 
   desk.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => go(`subject/${s.id}/${b.dataset.tab}`));
   const nl = desk.querySelector('#newLesson');
-  // a new lesson starts on the page she picks in the window: paper of any kind, or a photo
+  // "add a page": she picks the page, and it goes into today's lesson in this notebook; on a day
+  // with no lesson yet, a new one starts on it. She thinks in pages, the binder keeps the lessons
   const startLesson = async () => {
     const pick = await pickPage(s);
     if (!pick) return;
-    const l = await newLesson(s, lessons);
+    const l = lessons.find(x => new Date(x.createdAt).toDateString() === new Date().toDateString()) || await newLesson(s, lessons);
     waiting.set(l.id, pick);
     go('lesson/' + l.id);
   };

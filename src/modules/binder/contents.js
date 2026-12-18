@@ -52,7 +52,7 @@ export async function contentsTab(page, go, s, lessons, readBtn) {
   const info = new Map(lessons.map(l => { const bs = pagesIn(items, l.id); return [l.id, { bs, text: textIn(bs), photo: bs.some(b => b.type === 'scan') }]; }));
   setTips(['כאן רואים את כל המחברת: כל דפי השיעור, לפי פרקים.', 'לוחצים על "חלוקה לפרקים" כדי לקבץ שיעורים לפי נושא.']);
   if (!lessons.length) {
-    body.innerHTML = `<section class="soon-card">${sayLine('עוד אין דפי שיעור במחברת הזו. לוחצים על "פתיחת דף שיעור חדש" כדי להתחיל.', 'p', 'why')}</section>`;
+    body.innerHTML = `<section class="soon-card">${sayLine('עוד אין דפי שיעור במחברת הזו. לוחצים על "הוספת דף" כדי להתחיל.', 'p', 'why')}</section>`;
     return;
   }
   let filter = 'all', query = '', arranging = false;

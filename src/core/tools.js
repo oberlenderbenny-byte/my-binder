@@ -4,6 +4,9 @@
 // The app watches which tools she reaches for: one used often (five times, on two days) is offered
 // for the bar once. It is never moved without her yes, so the bar doesn't change under her hand.
 //   state.prefs.tools: { pinned: [id], use: { id: { n, days: ['YYYY-MM-DD'] } }, asked: [id] }
+// A helper taken from the drawer (a ruler, the calculator…) comes up to the bar while she works with it,
+// so she sees what is in her hand and changes it there (another ruler is one tap on its arrow). It stays
+// until she takes another helper from the drawer; it is not pinned, and the page forgets it when it closes.
 // In the page, a tool's place on the bar is an element with data-opt-home="id" (display: contents);
 // the drawer holds the same element while the tool isn't pinned, so it keeps its handlers and menus.
 
@@ -56,6 +59,7 @@ export const byUse = ids => ids.slice().sort((a, b) => ((prefs().use[b]?.n || 0)
 // already up there; pinning and unpinning wait behind "arrange the bar", so the tiles carry no buttons
 export const GROUPS = [['כתיבה ודף', ['page', 'look', 'full']], ['כלי עזר', ['calc', 'ruler', 'shapes', 'compass', 'axes', 'dict']]];
 const groupOf = id => GROUPS.findIndex(g => g[1].includes(id));
+const HELPERS = GROUPS[1][1];
 const tileHTML = id => `
   <div class="tool-tile" data-tile="${id}">
     <div class="tile-tool"></div>
@@ -78,7 +82,7 @@ export const drawerHTML = () => `
 // puts every tool where it belongs now: on the bar (its home) if pinned or forced there, otherwise
 // in the drawer. root holds the homes and the drawer; keep: elements that outlive a redraw of the
 // toolbar (the reading-look picker); force: ids that must be on the bar at the moment (full screen)
-export function arrange(root, { keep = {}, force = [] } = {}) {
+export function arrange(root, { keep = {}, force = [], hand = null } = {}) {
   const drawer = root.querySelector('#toolDrawer');
   if (!drawer) return;
   const tileOf = id => drawer.querySelector(`[data-tile="${id}"]`);
@@ -95,15 +99,16 @@ export function arrange(root, { keep = {}, force = [] } = {}) {
     present.push(id);
     let tile = tileOf(id);
     if (!tile) { const box = drawer.querySelector(`.tool-tiles[data-group="${groupOf(id)}"]`); box.insertAdjacentHTML('beforeend', tileHTML(id)); tile = box.lastElementChild; }
-    const onBar = pinned(id) || force.includes(id);
+    const kept = pinned(id) || force.includes(id), onBar = kept || hand === id;
     if (onBar) home.append(el); else tile.querySelector('.tile-tool').replaceChildren(el);
+    home.classList.toggle('in-hand', hand === id && !kept);
     tile.classList.toggle('on-bar', onBar);
     tile.querySelector('.tile-onbar').hidden = !onBar;
     tile.hidden = !!el.hidden;
     const p = tile.querySelector('.tile-pin');
-    p.setAttribute('aria-pressed', onBar);
+    p.setAttribute('aria-pressed', kept);
     p.disabled = force.includes(id);
-    p.innerHTML = onBar ? `${ICON.check}<span>בשורה · הסרה</span>` : `${ICON.plus}<span>לשורת הכלים</span>`;
+    p.innerHTML = kept ? `${ICON.check}<span>בשורה · הסרה</span>` : `${ICON.plus}<span>לשורת הכלים</span>`;
   }
   // in each group, what she uses most comes first; a group with nothing in it is not shown
   drawer.querySelectorAll('.tool-tiles').forEach(box => {
@@ -119,7 +124,7 @@ export function arrange(root, { keep = {}, force = [] } = {}) {
 // wires the drawer once per lesson page; again() re-arranges after the page below is redrawn
 export function mount(root, opts) {
   const drawer = root.querySelector('#toolDrawer'), hint = root.querySelector('#toolSuggest');
-  let o = opts();
+  let o = opts(), hand = null;
   const open = on => {
     drawer.hidden = !on;
     // the toolbar is redrawn with the page, so its "a tool more" button is looked up each time
@@ -138,7 +143,7 @@ export function mount(root, opts) {
     hint.querySelector('[data-yes]').onclick = () => { asked(id); pin(id); again(); };
     hint.querySelector('[data-no]').onclick = () => { asked(id); hint.hidden = true; };
   };
-  const again = () => { o = opts(); suggest(arrange(root, o) || []); };
+  const again = () => { o = opts(); suggest(arrange(root, { ...o, hand }) || []); };
   // "a tool more" on the pen's toolbar opens the drawer, and closes it
   root.addEventListener('click', e => { if (e.target.closest('[data-more-tools]')) open(drawer.hidden); });
   // "arrange the bar" shows a pin under each tile; tapping it again hides them
@@ -162,7 +167,11 @@ export function mount(root, opts) {
     if (at && root.contains(at)) used(at.dataset.optHome || at.dataset.tile);
     // a tool taken from the drawer to write with: the drawer closes so the page is free; a button
     // that opens a menu (rulers, shapes, dictionaries) keeps it open until a choice is made
-    if (at?.dataset.tile && e.target.closest('[data-tool], [data-pick], [data-shape], [data-dpick], [data-calc], #full, #typeMode, #addDraw, [data-add-paper], [data-photo]')) setTimeout(() => open(false));
+    if (at?.dataset.tile && e.target.closest('[data-tool], [data-ruler], [data-pick], [data-shapes], [data-shape], [data-dict], [data-dpick], [data-calc], #full, #typeMode, #addDraw, [data-add-paper], [data-photo]')) {
+      const id = at.dataset.tile;
+      // a helper comes up to the bar, in place of the one taken before
+      setTimeout(() => { if (HELPERS.includes(id)) { hand = id; again(); } open(false); });
+    }
   };
   root.addEventListener('click', onTap, true);
   again();

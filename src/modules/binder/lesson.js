@@ -24,7 +24,7 @@ export async function lessonsTab(body, go, s, lessons, lessonId) {
   const cur = lessons.find(l => l.id === lessonId) || lessons[0];
   setTips(cur
     ? ['הכל נשמר לבד בזמן שאת כותבת.', 'החיצים ליד שם השיעור עוברים לשיעור הקודם או הבא. כל השיעורים נמצאים ב"כל המחברת".', 'כשהדף מוכן, מקשיבים לו ולוחצים על "סיימתי את השיעור".', 'בתחילת השיעור אפשר ללחוץ על "הקלטה". כשהמורה אומרת משהו חשוב, לוחצים על "סימנית", ואחר כך קופצים אליו בהשמעה.']
-    : ['לוחצים על "דף שיעור חדש" וכותבים או מכתיבים מה למדתם היום.']);
+    : ['לוחצים על "הוספת דף" וכותבים או מכתיבים מה למדתם היום.']);
   if (!cur) {
     body.innerHTML = `<section class="soon-card">${sayLine('בכל שיעור פותחים דף חדש. אפשר לכתוב, להכתיב, ואחר כך להקשיב ולאשר.', 'p', 'why')}</section>`;
     return;
@@ -32,14 +32,18 @@ export async function lessonsTab(body, go, s, lessons, lessonId) {
   body.innerHTML = '<div id="sheet"></div>';
   // a lesson keeps its writing in one notebook page
   let page = pagesOf(cur.id)[0];
-  // a new lesson starts on the page picked in the "new lesson page" window; a photo becomes its first page
+  // a page picked in the "add a page" window: a new lesson starts on it; today's lesson gets it added
   const pick = waiting.get(cur.id);
   waiting.delete(cur.id);
-  if (!page) page = await db.put('items', { id: db.uid(), lessonId: cur.id, type: 'notebook', title: cur.name, state: pick?.file ? { blocks: [] } : notebook.create(pick?.paper || paperOf(s)), createdAt: Date.now(), updatedAt: Date.now() });
-  return lessonSheet(body.querySelector('#sheet'), go, s, cur, page, lessons, pick?.file && pick);
+  let added = pick;
+  if (!page) {
+    page = await db.put('items', { id: db.uid(), lessonId: cur.id, type: 'notebook', title: cur.name, state: pick?.file ? { blocks: [] } : notebook.create(pick?.paper || paperOf(s)), createdAt: Date.now(), updatedAt: Date.now() });
+    if (pick?.paper) added = null;  // the first page already is the one she picked
+  }
+  return lessonSheet(body.querySelector('#sheet'), go, s, cur, page, lessons, added);
 }
 
-function lessonSheet(el, go, s, l, page, lessons, photo = null) {
+function lessonSheet(el, go, s, l, page, lessons, added = null) {
   // the list is newest first: the earlier lesson is the next one in it
   const at = lessons.indexOf(l), earlier = lessons[at + 1], later = lessons[at - 1];
   const opt = x => `<button role="menuitem" data-go="lesson/${x.id}" ${x === l ? 'aria-current="true"' : ''}>
@@ -75,10 +79,7 @@ function lessonSheet(el, go, s, l, page, lessons, photo = null) {
             <div class="pop-menu add-menu" id="addMenu" role="menu" hidden>
               ${['grid', 'lines', 'plain'].filter(p => p !== paperOf(s)).map(p => `<button role="menuitem" data-add-paper="${p}"><span class="page-thumb paper-${p}" aria-hidden="true"></span><span>דף ${PAPER_NAME[p]}</span></button>`).join('')}
               <div class="menu-sep"></div>
-              <label role="menuitem" class="menu-file" data-photo="page"><span class="page-thumb" aria-hidden="true">${ICON.camera}</span><span>צילום דף</span><input type="file" accept="image/*" capture="environment" hidden></label>
-              <label role="menuitem" class="menu-file" data-photo="page"><span class="page-thumb" aria-hidden="true">${ICON.images}</span><span>דף מתוך התמונות</span><input type="file" accept="image/*" hidden></label>
-              <label role="menuitem" class="menu-file" data-photo="text"><span class="page-thumb" aria-hidden="true">${ICON.notes}</span><span>צילום לטקסט</span><input type="file" accept="image/*" capture="environment" hidden></label>
-              <label role="menuitem" class="menu-file" data-photo="text"><span class="page-thumb" aria-hidden="true">${ICON.images}</span><span>טקסט מתוך תמונה</span><input type="file" accept="image/*" hidden></label>
+              <label role="menuitem" class="menu-file" data-photo="page"><span class="page-thumb" aria-hidden="true">${ICON.camera}</span><span>מצלמים דף</span><input type="file" accept="image/*" hidden></label>
             </div>
           </div></span>
           <span class="opt-home" data-opt-home="full"><button class="icon-btn full-btn" id="full"></button></span>
@@ -252,10 +253,10 @@ function lessonSheet(el, go, s, l, page, lessons, photo = null) {
     };
   });
   // a lesson started from a photo in the "new lesson page" window opens on it
-  if (photo) {
+  if (added?.file) {
     savedEl.textContent = 'טוען את הדף…';
-    ctl.addScan(photo.file, { toText: photo.toText }).catch(() => { savedEl.textContent = 'לא הצלחתי לפתוח את התמונה. נסי תמונה אחרת.'; });
-  }
+    ctl.addScan(added.file).catch(() => { savedEl.textContent = 'לא הצלחתי לפתוח את התמונה. נסי תמונה אחרת.'; });
+  } else if (added?.paper) ctl.addDrawing(added.paper);
   el.querySelector('#recNote').onclick = () => ctl.dictate();
   const offRec = recording.mount(el.querySelector('#recBox'), l, { button: el.querySelector('#recLesson') });
   twoTap(el.querySelector('#delLesson'), 'בטוח? לוחצים שוב למחיקה', async () => {

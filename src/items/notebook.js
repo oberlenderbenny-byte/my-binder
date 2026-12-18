@@ -30,7 +30,7 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he',
   // scanned worksheet and the squared page beside it; only the open one is shown
   let active = s.blocks[0]?.id, scanCtl = null;
   // the photographed page whose read-off text is open beside it, with marking on or off
-  let reading = null, marking = false;
+  let reading = null, marking = false, listenNow = false;
 
   const lines = b => b.ocr.split('\n');
   const paras = b => b.ocr.split(/\n\s*\n/).filter(p => p.trim()).length;
@@ -79,7 +79,7 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he',
           <input class="block-title" value="${esc(titleOf(b, i))}" aria-label="כותרת">
         </div>
       </div>`}
-      ${b.type === 'scan' ? scan.toolsHTML() + scan.stageHTML()
+      ${b.type === 'scan' ? scan.toolsHTML(b.id) + scan.stageHTML()
         : b.type === 'draw' ? draw.sheetHTML(b)
         : `<textarea class="block-text paper-${paper}" id="blk-${b.id}" placeholder="${i === 0 ? 'מה למדנו היום? אפשר לכתוב או להכתיב' : 'עוד פסקה'}">${esc(b.text)}</textarea>
            <p class="field-note" id="blk-${b.id}-note" aria-live="polite"></p>`}
@@ -160,24 +160,32 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he',
       listen.innerHTML = on ? `${ICON.stopSq}<span>עצירת ההקראה</span>` : `${ICON.speaker}<span>הקראת הדף</span>`;
     };
     let mine = false;
-    const off = onSpeaking(on => { if (!on && mine) { mine = false; show(false); } });
+    const off = onSpeaking(on => { if (!on && mine) { mine = false; show(false); label(); } });
     // leaving the text (back to the photo, saving, another page) ends its reading
     disposers.push(() => { off(); if (mine) stopSpeaking(); });
+    // text she selected is read alone; otherwise the whole page
+    const picked = () => ta && ta.selectionEnd > ta.selectionStart ? ta.value.slice(ta.selectionStart, ta.selectionEnd).trim() : '';
+    const label = () => { if (!mine) listen.querySelector('span').textContent = picked() ? 'הקראת הסימון' : 'הקראת הדף'; };
+    if (ta) ['select', 'pointerup', 'keyup', 'blur'].forEach(ev => ta.addEventListener(ev, () => setTimeout(label)));
     listen.onclick = () => {
       if (mine && isSpeaking()) return stopSpeaking();
       const rows = [...box.querySelectorAll('.ocr-line')];
-      const text = (ta ? ta.value : b.ocr).trim();
+      const text = picked() || (ta ? ta.value : b.ocr).trim();
       speakQueue(rows.length ? rows.map(r => ({ text: r.textContent, el: r }))
         : text ? pieces(text).map(t => ({ text: t, el: ta })) : [{ text: 'אין טקסט.', el: ta }]);
       mine = isSpeaking();
       show(mine);
     };
     box.querySelector('[data-ocr-mark]').onclick = () => { marking = !marking; render(); };
+    // "read the page" on the photo opens its text and starts reading it at once
+    if (listenNow) { listenNow = false; listen.click(); }
     box.querySelectorAll('.ocr-line').forEach(r => r.onclick = () => {
       const t = lines(b)[r.dataset.line], set = new Set(b.ocrMarks || []);
       set.has(t) ? set.delete(t) : set.add(t);
       b.ocrMarks = [...set]; save(s);
       r.setAttribute('aria-pressed', set.has(t));
+      // and the line she tapped is read to her
+      speakQueue([{ text: r.textContent, el: r }]);
     });
     const pic = box.querySelector('.ocr-img'), zoom = box.querySelector('[data-ocr-zoom]');
     zoom.onclick = () => zoom.setAttribute('aria-pressed', pic.classList.toggle('zoom'));
@@ -239,7 +247,7 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he',
       if (del) twoTap(del, 'בטוח?', () => removePage(b));
       if (b.type === 'scan' && box.classList.contains('ocr-view')) bindOcr(box, b, i);
       else if (b.type === 'scan') {
-        scanCtl = scan.mount(box, b, { save: () => save(s), name, lang, onRead: () => { reading = b.id; marking = false; render(); } });
+        scanCtl = scan.mount(box, b, { save: () => save(s), name, lang, onRead: ({ listen = false } = {}) => { reading = b.id; marking = false; listenNow = listen; render(); } });
         disposers.push(scanCtl.dispose);
       }
       else if (b.type === 'draw') {
