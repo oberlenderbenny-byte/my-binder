@@ -27,6 +27,7 @@ const INKS = ['#C1C1FF', '#F1F5F9', '#FBBF24', '#34D399', '#FB7185'];
 // the same inks on white paper (a scanned page): light colours would vanish there, so each has a dark twin
 const ON_WHITE = { '#C1C1FF': '#1D4ED8', '#F1F5F9': '#0F172A', '#FBBF24': '#EA580C', '#34D399': '#059669', '#FB7185': '#DC2626' };
 const TOOLS = {
+  hand: ['יד', '<path d="M18 11V6a2 2 0 0 0-4 0v5"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-6-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/>'],
   type: ['הקלדה', '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h0M10 10h0M14 10h0M18 10h0M7 14h10"/>'],
   pencil: ['עיפרון', '<path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4z"/>'],
   marker: ['מרקר', '<path d="m9 15 6-6 4 4-6 6H9z"/><path d="M3 21h8"/>'],
@@ -56,8 +57,8 @@ const SHAPES_ICON = '<rect x="3" y="11" width="9" height="9" rx="1"/><circle cx=
 const POLY = { 5: 'מחומש', 6: 'משושה', 7: 'משובע', 8: 'מתומן' };
 const EVEN = ['square', 'circle', 'poly'];  // as wide as they are tall
 const SETS = {
-  grid: { write: ['type', 'eraser', 'marker', 'pencil'], rulers: ['ruler', 'protractor', 'tri', 'rtri'], extra: ['compass', 'axes'], calc: true, shapes: true },
-  lines: { write: ['type', 'eraser', 'marker', 'pencil'], rulers: ['ruler'], extra: [], calc: false },
+  grid: { write: ['hand', 'type', 'eraser', 'marker', 'pencil'], rulers: ['ruler', 'protractor', 'tri', 'rtri'], extra: ['compass', 'axes'], calc: true, shapes: true },
+  lines: { write: ['hand', 'type', 'eraser', 'marker', 'pencil'], rulers: ['ruler'], extra: [], calc: false },
 };
 // a pencil comes in lead sizes, as mechanical pencils do: 0.3, 0.5, 0.7 and 0.9 mm on an A4-wide page,
 // drawn a little bolder than true size so the thin ones still read on the screen
@@ -65,6 +66,7 @@ const LEADS = ['0.3', '0.5', '0.7', '0.9'];
 const WIDTHS = { pencil: LEADS.map(mm => +(mm * 1.4 / 210).toFixed(4)), marker: [0.015, 0.022, 0.03, 0.04], eraser: [0.012, 0.025, 0.045, 0.07] };
 const widthOf = tool => WIDTHS[sizeOf(tool)][kit(sizeOf(tool)).wi];
 const HINTS = {
+  hand: 'מזיזים ומגדילים את הדף באצבעות. עט של אייפד כותב גם במצב הזה.',
   type: 'מקלידים או מכתיבים על הדף. עט של אייפד כותב גם במצב הזה.',
   pencil: 'כותבים ומשרטטים חופשי.',
   marker: 'מסמנים כמו במרקר זוהר.',
@@ -127,6 +129,23 @@ export function penSeen(e) {
   if (e.pointerType === 'pen') { if (!state.prefs.pencil) { state.prefs.pencil = true; saveState(); } return 'pen'; }
   return e.pointerType === 'touch' && state.prefs.pencil ? 'palm' : '';
 }
+// the page moves as the iPad's pages do: two fingers zoom and scroll it, even with a pen in hand, and
+// one finger scrolls it when it isn't drawing. Only the Pencil and a finger that draws are kept from moving it.
+// Returns fingers(e): call it on each pointerdown; true when this finger joins another, so it is a zoom
+// and not a line (the caller then drops what the first finger started).
+export function guardTouch(el, drawing) {
+  const stylus = e => [...e.changedTouches].some(t => t.touchType === 'stylus');
+  el.addEventListener('touchstart', e => { if (stylus(e)) e.preventDefault(); }, { passive: false });
+  el.addEventListener('touchmove', e => { if (stylus(e) || (e.touches.length === 1 && drawing())) e.preventDefault(); }, { passive: false });
+  const down = new Set();
+  const up = e => down.delete(e.pointerId);
+  ['pointerup', 'pointercancel'].forEach(t => el.addEventListener(t, up));
+  return e => {
+    if (e.pointerType !== 'touch') return false;
+    down.add(e.pointerId);
+    return down.size > 1;
+  };
+}
 export const onPen = fn => { sheets.add(fn); return () => sheets.delete(fn); };
 export const penTool = () => pen.tool;
 export const setTool = tool => { pen.tool = tool; markAll(); };
@@ -185,7 +204,7 @@ export const toolbarHTML = (subjectPaper, { lang = 'he' } = {}) => {
   const many = set.rulers.length > 1;
   return `
     <div class="page-tools" role="toolbar" aria-label="כלי כתיבה">
-      <div class="tgroup"><span class="look-slot opt-home" data-look-slot data-opt-home="look"></span>${['pencil', 'marker', 'eraser'].filter(x => set.write.includes(x)).map(writeBtn).join('')}</div>
+      <div class="tgroup"><span class="look-slot opt-home" data-look-slot data-opt-home="look"></span>${btn('hand')}${['pencil', 'marker', 'eraser'].filter(x => set.write.includes(x)).map(writeBtn).join('')}</div>
       <div class="tgroup">
         <span class="opt-home" data-opt-home="dict"><div class="ruler-pick">
           <button class="tool" data-dict data-default="${lang}" aria-haspopup="menu" aria-expanded="false">${ICON.dict}<span class="dname"></span>${CARET}</button>
@@ -305,7 +324,8 @@ export function bindToolbar(el, subjectPaper) {
   const set = SETS[subjectPaper] || SETS.lines;
   if (!set.rulers.includes(pen.ruler)) pen.ruler = 'ruler';
   if (![...set.write, ...set.rulers, ...set.extra, ...(set.shapes ? ['shapes'] : [])].includes(pen.tool)) pen.tool = 'type';
-  el.querySelectorAll('[data-tool]').forEach(x => x.onclick = () => { pen.tool = x.dataset.tool; markAll(); });
+  // a second tap on the tool in hand puts it down: the hand takes over, and the fingers move the page again
+  el.querySelectorAll('[data-tool]').forEach(x => x.onclick = () => { const t = x.dataset.tool; pen.tool = pen.tool === t && t !== 'type' ? 'hand' : t; markAll(); });
   // each pen's window stays open while she sets it; a tap outside or × closes it
   el.querySelectorAll('[data-pen-more]').forEach(b => {
     const open = menuButton(b, o => { pen.tool = b.dataset.penMore; markAll(); o(); });
@@ -701,11 +721,20 @@ export function mount(box, b, { save }) {
 
   // measured from the canvas as it is on screen now, in case the page changed width since the last redraw
   const at = e => { const r = cv.getBoundingClientRect(), s = r.width || w || 1; return [+((e.clientX - r.left) / s).toFixed(4), +((e.clientY - r.top) / s).toFixed(4)]; };
+  // a finger that draws keeps the page still; a second finger makes it a zoom, and the line it began goes
+  const drop = () => {
+    if (by?.type !== 'touch') return;
+    by = null; live = null; if (arm?.drawing) arm = null;
+    if (edit) { if (edit.mode !== 'new') Object.assign(edit.sh, edit.before); edit = null; }
+    redraw();
+  };
+  const fingers = guardTouch(wrap, () => by?.type === 'touch');
   wrap.addEventListener('pointerdown', e => {
     let tool = pen.tool;
     const who = penSeen(e);
-    if (who === 'pen') { if (tool === 'type') tool = 'pencil'; }  // the pencil always writes
-    else if (tool === 'type') return;                             // a finger or mouse types
+    if (fingers(e)) return drop();
+    if (who === 'pen') { if (tool === 'type' || tool === 'hand') tool = 'pencil'; }  // the pencil always writes
+    else if (tool === 'type' || tool === 'hand') return;          // a finger or mouse types, or moves the page
     else if (who === 'palm') return;                              // a hand on the page
     if (by && by.id !== e.pointerId) {
       if (who !== 'pen' || by.type === 'pen') return;

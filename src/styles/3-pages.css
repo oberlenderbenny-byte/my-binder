@@ -32,8 +32,10 @@
 .block-text:focus { outline: none; }
 .block-text::placeholder { color: var(--muted); }
 .draw-wrap { position: relative; border-radius: var(--r-md); overflow: hidden; border: 1px solid var(--line); background-color: var(--surface); }
-.draw-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; touch-action: none; cursor: crosshair; }
-.draw-wrap[data-active="type"] canvas { pointer-events: none; }
+/* the fingers can always zoom and scroll the page: a finger that draws holds it still from script (draw.js guardTouch) */
+.draw-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; touch-action: manipulation; cursor: crosshair; }
+.draw-wrap[data-active="type"] canvas, .draw-wrap[data-active="hand"] canvas, .draw-wrap[data-active="hand"] .sheet-text { pointer-events: none; }
+.draw-wrap[data-active="hand"] { cursor: grab; }
 /* the text sits on the paper's lines: one line of text per ruled line, both sized from the page's width */
 .sheet-text {
   position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; resize: none; overflow: hidden;
@@ -76,8 +78,8 @@
 .scan-hint { font-size: 16px; color: var(--muted); min-height: 1.5em; }
 .scan-stage { position: relative; border-radius: var(--r-md); overflow: hidden; background: #fff; border: 1px solid var(--line); }
 .scan-stage img { display: block; width: 100%; user-select: none; -webkit-user-select: none; pointer-events: none; }
-.scan-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair; }
-.scan-stage[data-mode="view"] canvas { touch-action: auto; cursor: default; }
+.scan-stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: manipulation; cursor: crosshair; }
+.scan-stage[data-mode="view"] canvas { cursor: default; }
 .scan-marks { position: absolute; inset: 0; pointer-events: none; }
 .scan-marks > * { position: absolute; pointer-events: auto; }
 .scan-text {
@@ -172,7 +174,7 @@
 .scan-hint:empty { display: none; }
 .scan-hint { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .scan-tools [data-mode="part"][aria-pressed="true"] { background: var(--accent-soft); border-color: var(--cta); }
-.scan-stage[data-mode="part"] canvas { touch-action: none; cursor: crosshair; }
+.scan-stage[data-mode="part"] canvas { cursor: crosshair; }
 /* a part she marked to hear: a dashed box over the photo; a tap reads it again */
 .scan-part { border: 3px dashed #2563EB; border-radius: 6px; background: rgb(37 99 235 / .06); }
 .scan-part:hover, .scan-part:focus-visible { background: rgb(37 99 235 / .14); }

@@ -8,7 +8,7 @@
 
 import { esc, ICON } from '../core/ui.js';
 import { speakQueue, stopSpeaking, isSpeaking, onSpeaking, pieces } from '../core/speech.js';
-import { onPen, penTool, penStroke, remember, toolCursor, penSeen } from './draw.js';
+import { onPen, penTool, penStroke, remember, toolCursor, penSeen, guardTouch } from './draw.js';
 import { readText } from '../core/ocr.js';
 
 const MAX = 1800;            // longest side kept, in pixels: sharp enough to read, small enough to store
@@ -240,9 +240,17 @@ export function mount(box, b, { save, name, lang = 'he', onRead = null }) {
 
   // ---------- touching the page ----------
   const at = e => { const r = cv.getBoundingClientRect(); return [+((e.clientX - r.left) / w).toFixed(4), +((e.clientY - r.top) / w).toFixed(4)]; };
+  // a finger that draws holds the page still; a second finger makes it a zoom, and the line it began goes
+  const fingers = guardTouch(cv, () => by?.type === 'touch');
+  const drop = () => {
+    if (by?.type !== 'touch') return;
+    if (live && !live.kind) b.strokes = b.strokes.filter(x => x !== live);
+    by = null; live = null; redraw();
+  };
   cv.addEventListener('pointerdown', e => {
     let how = mode;
     const who = penSeen(e);
+    if (fingers(e)) return drop();
     if (who === 'pen') { if (how === 'view') how = 'pen'; }  // the Apple Pencil always writes
     else if (how === 'view') return;
     else if (who === 'palm' && how === 'pen') return;  // a hand on the page
