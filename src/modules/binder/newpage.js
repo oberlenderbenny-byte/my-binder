@@ -31,8 +31,8 @@ export function pickPage(s) {
         </button>`).join('')}
       <label class="np-tile" data-np-photo>
         <span class="np-thumb" aria-hidden="true">${ICON.camera}</span>
-        <span class="np-name"><b>מצלמים דף</b><span>דף מהכיתה או מהתמונות</span></span>
-        <input type="file" accept="image/*" hidden>
+        <span class="np-name"><b>מצלמים דף</b><span>צילום, תמונה או PDF</span></span>
+        <input type="file" accept="image/*,application/pdf,.pdf" hidden>
       </label>
     </div>`;
   document.body.append(dlg);

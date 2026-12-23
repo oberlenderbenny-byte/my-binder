@@ -6,6 +6,7 @@
 // Each notebook has its paper: squared for maths, lined for the rest. Its pages and tools follow.
 
 import { ICON, esc, twoTap, record, photoButtons } from '../core/ui.js';
+import { isPdf, readPdf, PAGES } from '../core/pdf.js';
 import { speakQueue, stopSpeaking, isSpeaking, onSpeaking, pieces } from '../core/speech.js';
 import * as scan from './scan.js';
 import * as draw from './draw.js';
@@ -299,7 +300,19 @@ export function mount(el, item, { save, name = '', paper = 'lines', lang = 'he',
   const addDrawing = (kind = paper) => add(newPage(kind));
   // a scanned page goes first: the rest of the lesson is written around it
   // toText: the photo is only for its text, which is read at once and checked before it goes into the page
-  const addScan = async (file, { toText = false } = {}) => {
+  // a PDF: each of its pages becomes a photographed page, in order, with its own text when it has some
+  const addPdf = async (file, say) => {
+    const { pages, total } = await readPdf(file, { say: (i, n) => say(n > 1 ? `פותחת את ה־PDF… עמוד ${i} מתוך ${n}` : 'פותחת את ה־PDF…') });
+    const made = pages.map(p => ({ id: newId(), type: 'scan', at: Date.now(), image: p.image, strokes: [], marks: [], ...(p.text && { ocr: p.text, ocrSure: 100, ocrMarks: [], fromPdf: true }) }));
+    made.forEach(number);
+    s.blocks.unshift(...made);
+    active = made[0]?.id;
+    save(s); render();
+    el.querySelector(`[data-block="${active}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    say(total > PAGES ? `נכנסו ${PAGES} העמודים הראשונים מתוך ${total}.` : '');
+  };
+  const addScan = async (file, { toText = false, say = () => {} } = {}) => {
+    if (isPdf(file)) return addPdf(file, say);
     const block = { id: newId(), type: 'scan', at: Date.now(), image: await scan.importImage(file), strokes: [], marks: [], ...(toText && { toText }) };
     number(block);
     s.blocks.unshift(block);

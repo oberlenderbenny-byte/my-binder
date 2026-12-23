@@ -2,6 +2,7 @@
 // The other lessons are a menu and two arrows.
 
 import * as db from '../../core/db.js';
+import { isPdf } from '../../core/pdf.js';
 import { state } from '../../core/state.js';
 import { ICON, esc, sayLine, twoTap } from '../../core/ui.js';
 import { setTips } from '../../core/owl.js';
@@ -79,7 +80,7 @@ function lessonSheet(el, go, s, l, page, lessons, added = null) {
             <div class="pop-menu add-menu" id="addMenu" role="menu" hidden>
               ${['grid', 'lines', 'plain'].filter(p => p !== paperOf(s)).map(p => `<button role="menuitem" data-add-paper="${p}"><span class="page-thumb paper-${p}" aria-hidden="true"></span><span>דף ${PAPER_NAME[p]}</span></button>`).join('')}
               <div class="menu-sep"></div>
-              <label role="menuitem" class="menu-file" data-photo="page"><span class="page-thumb" aria-hidden="true">${ICON.camera}</span><span>מצלמים דף</span><input type="file" accept="image/*" hidden></label>
+              <label role="menuitem" class="menu-file" data-photo="page"><span class="page-thumb" aria-hidden="true">${ICON.camera}</span><span>מצלמים דף או PDF</span><input type="file" accept="image/*,application/pdf,.pdf" hidden></label>
             </div>
           </div></span>
           <span class="opt-home" data-opt-home="full"><button class="icon-btn full-btn" id="full"></button></span>
@@ -241,6 +242,12 @@ function lessonSheet(el, go, s, l, page, lessons, added = null) {
   el.addEventListener('click', e => { if (e.target.closest('[data-read-aloud]')) readAloud(); });
   el.querySelector('#addDraw').onclick = () => ctl.addDrawing();
   el.querySelectorAll('[data-add-paper]').forEach(b => b.onclick = () => ctl.addDrawing(b.dataset.addPaper));
+  // what is going on while a photo or a PDF comes in, and why one could not
+  const say = t => { savedEl.textContent = t; };
+  const cantOpen = (f, e) => !isPdf(f) ? 'לא הצלחתי לפתוח את התמונה. נסי תמונה אחרת.'
+    : e?.message === 'offline' ? 'כדי לפתוח PDF בפעם הראשונה צריך אינטרנט. נסי שוב כשיש חיבור.'
+    : e?.name === 'PasswordException' ? 'הקובץ נעול בסיסמה. צריך לשמור אותו בלי סיסמה ולנסות שוב.'
+    : 'לא הצלחתי לפתוח את ה־PDF. אפשר לצלם מסך של העמוד ולבחור אותו מהתמונות.';
   // a photo page, or a photo read straight into text; from the camera or the photos, the same either way
   el.querySelectorAll('[data-photo]').forEach(item => {
     const toText = item.dataset.photo === 'text', input = item.querySelector('input');
@@ -249,13 +256,13 @@ function lessonSheet(el, go, s, l, page, lessons, added = null) {
       input.value = '';
       if (!f) return;
       savedEl.textContent = 'טוען את הדף…';
-      try { await ctl.addScan(f, { toText }); } catch (e) { savedEl.textContent = 'לא הצלחתי לפתוח את התמונה. נסי תמונה אחרת.'; }
+      try { await ctl.addScan(f, { toText, say }); } catch (e) { savedEl.textContent = cantOpen(f, e); }
     };
   });
   // a lesson started from a photo in the "new lesson page" window opens on it
   if (added?.file) {
     savedEl.textContent = 'טוען את הדף…';
-    ctl.addScan(added.file).catch(() => { savedEl.textContent = 'לא הצלחתי לפתוח את התמונה. נסי תמונה אחרת.'; });
+    ctl.addScan(added.file, { say }).catch(e => { savedEl.textContent = cantOpen(added.file, e); });
   } else if (added?.paper) ctl.addDrawing(added.paper);
   el.querySelector('#recNote').onclick = () => ctl.dictate();
   const offRec = recording.mount(el.querySelector('#recBox'), l, { button: el.querySelector('#recLesson') });
